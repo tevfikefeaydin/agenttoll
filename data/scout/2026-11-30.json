@@ -1,0 +1,64 @@
+{
+  "date": "2026-11-30",
+  "at": "2026-11-30T20:23:12.013Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x8ccac45b3455263e4cfa3866109f6447a4ffc9b1a8fedf345201f774a4ac64f5",
+  "summary": {
+    "found": 2,
+    "checked": 2,
+    "unchecked": 0,
+    "highRisk": 2,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "AERO / USDC",
+      "pool": "0xe635a5f9ca0af71f526123744ce220a50e5131074eabeadfd557d89cd216d1e8",
+      "token": "0xaab59a36faa2c12c4275179f0ce5943403df58e1",
+      "createdAt": "2026-11-30T15:48:22Z",
+      "priceUsd": 0.364743245140489,
+      "volume24hUsd": 99949666.3431397,
+      "liquidityUsd": 108604982.7078,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "concentration"
+        ],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "owner-powers",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Paper / USDC 0.01%",
+      "pool": "0x4968693aa091751b41e61eeb728427f5f7a6c34e",
+      "token": "0x5d20bf156ffc2ca3c24f0cd5c246cf6ac5a04e79",
+      "createdAt": "2026-11-30T02:20:44Z",
+      "priceUsd": 0.000102273419695088,
+      "volume24hUsd": 22427342.1038711,
+      "liquidityUsd": 10210122.8276,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    }
+  ]
+}
