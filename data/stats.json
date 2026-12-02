@@ -4,15 +4,15 @@
   "schemaVersion": 1,
   "fromBlock": 49340000,
   "countingPolicy": "usdc-transfer-1-50000-v1",
-  "block": 64340311,
-  "blockHash": "0xb6c8817796d93fc3312213a55705d811578ceabf9cbff597e32e842699f1cdf8",
-  "at": "2026-11-30T17:26:24.386Z",
+  "block": 64897145,
+  "blockHash": "0x710ad5af21daa961c611721e222586ffbfb788254318f354ec8e7bebb0fc8e34",
+  "at": "2026-12-02T00:20:48.144Z",
   "firstTollAt": "2026-07-31T13:49:17.000Z",
-  "lastTollAt": "2026-11-29T16:23:17.000Z",
+  "lastTollAt": "2026-12-01T20:50:44.000Z",
   "payers": {
     "0x29d7837a1c19890d2ab123999e9cf8bfe40985b0": {
-      "calls": 252,
-      "usdcUnits": "1265000"
+      "calls": 254,
+      "usdcUnits": "1275000"
     },
     "0x51063e78f02f028ddce8f722e24800ed433e435f": {
       "calls": 42,
@@ -57,6 +57,10 @@
     "0x34eb6e6101fae8c9900d22ad9b1dc84204d8a195": {
       "calls": 11,
       "usdcUnits": "35000"
+    },
+    "0x4c29ec4f680ca88d0019edbfe3a8ff5c80499494": {
+      "calls": 11,
+      "usdcUnits": "11000"
     },
     "0xbb5dc827367e34e5fc663a4d86451b12aaeb71a9": {
       "calls": 10,
@@ -170,10 +174,6 @@
       "calls": 1,
       "usdcUnits": "1000"
     },
-    "0x4c29ec4f680ca88d0019edbfe3a8ff5c80499494": {
-      "calls": 1,
-      "usdcUnits": "1000"
-    },
     "0x0ffab3cea2221070abfb6deb76206946d5e0daaf": {
       "calls": 1,
       "usdcUnits": "1000"
@@ -211,6 +211,14 @@
       "usdcUnits": "1000"
     },
     "0x1ab12aeb4ae1b1e5244532651cefed44bc980d85": {
+      "calls": 1,
+      "usdcUnits": "1000"
+    },
+    "0xeda6e1203f26d0e68a0d57c10317ae03a093d776": {
+      "calls": 1,
+      "usdcUnits": "1000"
+    },
+    "0x28bbf5ed9102e82fb4e145cb7137b119c8e259c7": {
       "calls": 1,
       "usdcUnits": "1000"
     }
