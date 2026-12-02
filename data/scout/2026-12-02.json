@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-02",
+  "at": "2026-12-02T04:43:32.505Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x5e09330865aead526fabd984999694b4c50307a38cef34d5de073b34e0118ddc",
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "NVDA / USDC 0.01%",
+      "pool": "0x61d8ae3b6f569673e5735163bead6d30547853b5",
+      "token": "0x893d6a09b0e460f1a232c2f7613c7d8f2f72ab52",
+      "createdAt": "2026-12-01T05:51:12Z",
+      "priceUsd": 0.000104859307656155,
+      "volume24hUsd": 21518131.4838984,
+      "liquidityUsd": 10672357.2259,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes"
+        ]
+      }
+    }
+  ]
+}
