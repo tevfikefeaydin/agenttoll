@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-03",
+  "at": "2026-12-03T09:13:03.271Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x9e8088cb9cca375e88b8637ad3466e88b308e206180a944bca9e809fe5dca983",
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 2,
+    "caution": 2,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Global Oil Trust Fund / WETH",
+      "pool": "0x037eaf228664ffd1ffeb641b5a2cc6b0631ff832cf4cd47e1922d8f6f977c50f",
+      "token": "0x0f4f4e18d3dbb566ecd98c0f10bba4097c559d98",
+      "createdAt": "2026-12-03T09:05:39Z",
+      "priceUsd": 0.0892067599522674,
+      "volume24hUsd": 657630.294570526,
+      "liquidityUsd": 267620842.0102,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity",
+          "creator-stake",
+          "deployer"
+        ]
+      }
+    },
+    {
+      "name": "A B R / WETH",
+      "pool": "0x5bdfe51750357293a14addf449666acd34a219bd76039baeed9aae090530cccf",
+      "token": "0x3a4f94ae4498a7faa496c8dd87b0f4591a656b88",
+      "createdAt": "2026-12-03T09:05:38Z",
+      "priceUsd": 0.0895621723517581,
+      "volume24hUsd": 449746.203900706,
+      "liquidityUsd": 268782915.3488,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "verified"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "owner-powers",
+          "concentration",
+          "liquidity",
+          "creator-stake",
+          "deployer"
+        ]
+      }
+    },
+    {
+      "name": "ATX PROJECT / WETH",
+      "pool": "0x60a3e1d4799d9d39fb8c939f4094eaae2a92ec2ed2a1fad80d6b2d96d2367989",
+      "token": "0x097532b13547c5ce7a7023adbecffc699c4908b6",
+      "createdAt": "2026-12-03T09:05:06Z",
+      "priceUsd": 0.0486497278137083,
+      "volume24hUsd": 407071.156125056,
+      "liquidityUsd": 145948834.779,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity",
+          "creator-stake",
+          "deployer"
+        ]
+      }
+    },
+    {
+      "name": "United Stat es Oi l Ind ex / WETH",
+      "pool": "0xc1a04e3d7584b6360a2bdf287510c2262227e17f110f821ba82040c1a2ac6ac5",
+      "token": "0x07f46f803f2a3a23af6c011f7cb67debb72d3105",
+      "createdAt": "2026-12-03T09:05:51Z",
+      "priceUsd": 0.0881403389685376,
+      "volume24hUsd": 312500.349005336,
+      "liquidityUsd": 264421607.7743,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "verified"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "owner-powers",
+          "concentration",
+          "liquidity",
+          "creator-stake",
+          "deployer"
+        ]
+      }
+    }
+  ]
+}
