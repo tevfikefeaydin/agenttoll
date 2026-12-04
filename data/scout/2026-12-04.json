@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-04",
+  "at": "2026-12-04T16:06:29.407Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0xbd7087121dbeefd62fe2839b8ebe57d0028ddc3d3ea97bb02ddff30dbe833cfd",
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "ZEC / stETH",
+      "pool": "0x83081cc56b4f8fbde4d728ef811a9d5d67467167",
+      "token": "0xfc1cf9a2cc090c9a0571d0cf1f00f6db70fe9a7e",
+      "createdAt": "2026-12-04T13:14:28Z",
+      "priceUsd": 874.979895123036,
+      "volume24hUsd": 2194060885.36228,
+      "liquidityUsd": 401546309.6031,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "creator-stake"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0xc27c819df9cf17734f0bc529ec768db371da5810212b870b56ee8455b08c72cc",
+      "token": "0xb0d279bb4001c03223975ace378b68323e40401f",
+      "createdAt": "2026-12-04T04:23:43Z",
+      "priceUsd": 0.304471366320416,
+      "volume24hUsd": 49917509.1478126,
+      "liquidityUsd": 179599455.5844,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ANTS / USDC",
+      "pool": "0x232175ce2d2025d59cc764f8e2dbea82d82f4961fa49ad0ef2e5a0cf579a4db6",
+      "token": "0xe30f4ead7514419d014f08bbde3e4ba69c9b10d5",
+      "createdAt": "2026-12-04T15:17:17Z",
+      "priceUsd": 0.304349205679675,
+      "volume24hUsd": 39954297.3707514,
+      "liquidityUsd": 91226007.7598,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "verified"
+        ],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ANTS / USDC",
+      "pool": "0x371943019e2f6796ebd231062fde9889c7e15e8cb830de51d4e440646a993d86",
+      "token": "0xa36de46ab049d231da69aaffc0f218f106082020",
+      "createdAt": "2026-12-04T13:46:36Z",
+      "priceUsd": 0.287475630192863,
+      "volume24hUsd": 39100297.8805823,
+      "liquidityUsd": 84763005.8792,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
