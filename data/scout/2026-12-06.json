@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-06",
+  "at": "2026-12-06T16:28:35.062Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0xc2c5ec243ee561c261dde079bcab6c3a3fabdc71e333aa6bf917dc3d2978d7ec",
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "OpenAI / USDC 0.01%",
+      "pool": "0x0d18aebb6b370d32fa5959d52ec179161bdad10e",
+      "token": "0x8da4ab0abbc2f88bfa51af54bcfdae06de3c0b07",
+      "createdAt": "2026-12-06T02:49:37Z",
+      "priceUsd": 0.000102744461469006,
+      "volume24hUsd": 11904502.2237207,
+      "liquidityUsd": 10341129.1275,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    }
+  ]
+}
