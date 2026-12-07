@@ -1,0 +1,64 @@
+{
+  "date": "2026-12-07",
+  "at": "2026-12-07T20:53:28.273Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x2b37be54966f19a90f8ee9528467757dbd2d525089e515cd6bc69fa2dfed6c23",
+  "summary": {
+    "found": 2,
+    "checked": 2,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 1,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "VVV / USDC",
+      "pool": "0x8240f0cf45e8473f95116316f473a160a9939db19753b96a051488e7c39a9305",
+      "token": "0x9b6790102c6cf719db5da6c7c3b13e68498a5289",
+      "createdAt": "2026-12-07T20:38:47Z",
+      "priceUsd": 23.7974167555901,
+      "volume24hUsd": 53305595.3735104,
+      "liquidityUsd": 822873978.4105,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Claude / USDC 0.01%",
+      "pool": "0xb9a58c86a8ad43a6b304b1d90e43b5b374145a9f",
+      "token": "0x9e62c517fa850005cc918b2fdd475c885bf874ab",
+      "createdAt": "2026-12-07T04:07:31Z",
+      "priceUsd": 0.000101475945424151,
+      "volume24hUsd": 20385272.2235589,
+      "liquidityUsd": 10196717.296,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes"
+        ]
+      }
+    }
+  ]
+}
