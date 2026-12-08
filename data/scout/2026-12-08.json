@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-08",
+  "at": "2026-12-08T19:38:24.891Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x129d51e9080cc8d22fbfbddf93a72504c5b1c6e6b35f1dbd1a6bd228ca552a2b",
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "VVV / USDC",
+      "pool": "0x8240f0cf45e8473f95116316f473a160a9939db19753b96a051488e7c39a9305",
+      "token": "0x9b6790102c6cf719db5da6c7c3b13e68498a5289",
+      "createdAt": "2026-12-07T20:38:47Z",
+      "priceUsd": 22.4562919951469,
+      "volume24hUsd": 53310688.8177337,
+      "liquidityUsd": 773507308.7982,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "VVV / USDC",
+      "pool": "0x37e533ef0fe00e374ea41d63ab356225abfd3b5c86ef9a5051a52da4a4af18e3",
+      "token": "0xe40629ddcf6752baac750025731cb1841fe33f4a",
+      "createdAt": "2026-12-08T05:31:11Z",
+      "priceUsd": 22.2587213246207,
+      "volume24hUsd": 49835002.8883927,
+      "liquidityUsd": 805029836.0156,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "AERO / USDC",
+      "pool": "0x0452a0e6cf8729f5fbb39691b4fd03751aa7fd2add39638601482acba7572922",
+      "token": "0xda63519920ed212861e5e5cc7a71b766a6ff351f",
+      "createdAt": "2026-12-08T18:06:52Z",
+      "priceUsd": 0.293863733532949,
+      "volume24hUsd": 48404859.0205329,
+      "liquidityUsd": 190568874.6552,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Paper / USDC 0.01%",
+      "pool": "0x4cef895dc3270f842e547ab84e2e37d4282a5712",
+      "token": "0x4168e2ab94c3b8e6243f59c62c9cd84f9eace764",
+      "createdAt": "2026-12-08T11:04:11Z",
+      "priceUsd": 0.000101550392102556,
+      "volume24hUsd": 29555760.7026204,
+      "liquidityUsd": 10203122.0061,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    }
+  ]
+}
