@@ -4,15 +4,15 @@
   "schemaVersion": 1,
   "fromBlock": 49340000,
   "countingPolicy": "usdc-transfer-1-50000-v1",
-  "block": 68264832,
-  "blockHash": "0x5030654e3ff7626ecf445a250cc2bf33f2cfeabc8bc522c172983eaababa75e5",
-  "at": "2026-12-09T19:26:06.113Z",
+  "block": 68731287,
+  "blockHash": "0xb190a442e121b2b0d8b3dd8b6ee97c1ade6e1e276d8d040bd778db502addcb23",
+  "at": "2026-12-10T21:21:09.599Z",
   "firstTollAt": "2026-07-31T13:49:17.000Z",
-  "lastTollAt": "2026-12-09T09:00:38.000Z",
+  "lastTollAt": "2026-12-09T22:35:17.000Z",
   "payers": {
     "0x29d7837a1c19890d2ab123999e9cf8bfe40985b0": {
-      "calls": 268,
-      "usdcUnits": "1339000"
+      "calls": 270,
+      "usdcUnits": "1349000"
     },
     "0x51063e78f02f028ddce8f722e24800ed433e435f": {
       "calls": 42,
