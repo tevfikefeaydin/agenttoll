@@ -1,0 +1,109 @@
+{
+  "date": "2026-12-11",
+  "at": "2026-12-11T00:23:13.242Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x65605feaa8707ae998b021839acacbe948f577150041c49ccb66d3e53da958bb",
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "ELSA / USDC",
+      "pool": "0xc6bd869a0291672a971aafbce142250f42bc0654cef6e5063fd9575c874aa1be",
+      "token": "0xe1ac8e6e0ac4ab91f13afc03a7beeace1ae84c1e",
+      "createdAt": "2026-12-10T20:56:23Z",
+      "priceUsd": 0.103243001323794,
+      "volume24hUsd": 53574239.4019239,
+      "liquidityUsd": 30988652.3736,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0x71b0fb7f9ccadd50ebbaf282901a6be3bf1835d306a45db2e173d9afbd3cdc8a",
+      "token": "0xad09fb4b011e323da5632222354772bfd68c62bd",
+      "createdAt": "2026-12-10T11:20:56Z",
+      "priceUsd": 0.0976252176945594,
+      "volume24hUsd": 53062596.9334081,
+      "liquidityUsd": 29002379.0174,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0xdcdd0d83df935938b663cfe42f0d2f162be8d6749d6f57de42552092a62db072",
+      "token": "0x98440cd544a3b4cd22ee10a4c5840751b3e172bc",
+      "createdAt": "2026-12-10T15:53:39Z",
+      "priceUsd": 0.0988852474469364,
+      "volume24hUsd": 50172860.5282036,
+      "liquidityUsd": 29283929.9708,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0xc1921978b696583ccb578151263cc2f787bda7774e387d5719a0a543c80d5726",
+      "token": "0xce3f92eb3899f542242b4863cb2a2f2c160f9fd6",
+      "createdAt": "2026-12-10T07:17:47Z",
+      "priceUsd": 0.0975276177378679,
+      "volume24hUsd": 39478454.6645034,
+      "liquidityUsd": 28751240.727,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
