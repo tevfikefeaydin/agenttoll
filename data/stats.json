@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
   "network": "base",
-  "tollsCollected": 638,
-  "revenueUsdc": 2.159,
-  "uniquePayers": 55,
-  "externalPayers": 53,
-  "externalTolls": 329,
-  "externalRevenueUsdc": 0.735,
+  "tollsCollected": 642,
+  "revenueUsdc": 2.179,
+  "uniquePayers": 56,
+  "externalPayers": 54,
+  "externalTolls": 331,
+  "externalRevenueUsdc": 0.744,
   "firstTollAt": "2026-07-31T13:49:17.000Z",
-  "lastTollAt": "2026-12-11T18:27:09.000Z",
-  "at": "2026-12-11T22:24:22.365Z"
+  "lastTollAt": "2026-12-12T18:18:19.000Z",
+  "at": "2026-12-12T21:02:41.924Z"
 }
