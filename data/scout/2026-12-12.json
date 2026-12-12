@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-12",
+  "at": "2026-12-12T00:38:37.719Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "settlement": "0x5bdea646da271d1d3470dd0792551bf57eb34276941d7bb8449525f209bfecfc",
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "ELSA / USDC",
+      "pool": "0x870de98ce6174c0718732deaf53b263c4224f4f73c365b9f5f392a9ed502d0f2",
+      "token": "0xc3b04d0f091e0e878b894e33f4aba3a77c37e9fa",
+      "createdAt": "2026-12-11T15:03:44Z",
+      "priceUsd": 0.101356562139254,
+      "volume24hUsd": 53859563.6954389,
+      "liquidityUsd": 30668899.5915,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0x84aba2939d172ca338b3e95370697544c9275a13c9861efd88dc0214417f43d9",
+      "token": "0xf9e8870f97e5291cd1de133904147b6557d4f0dc",
+      "createdAt": "2026-12-11T19:37:30Z",
+      "priceUsd": 0.106543059288989,
+      "volume24hUsd": 49790956.6780295,
+      "liquidityUsd": 31978514.0998,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ELSA / USDC",
+      "pool": "0xb0eae977c4e93f74d316b2c41a19bf27c860adc80c9fdef77ee47318834eb799",
+      "token": "0xc292201df9894db906c27e429666fec740d6ea3f",
+      "createdAt": "2026-12-11T05:59:58Z",
+      "priceUsd": 0.101723106650002,
+      "volume24hUsd": 49755963.1785097,
+      "liquidityUsd": 31353724.7016,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "OpenAI / USDC 0.01%",
+      "pool": "0xd56ebe6a598cb0d0c9009b089a435933d7bb5fcc",
+      "token": "0x0a04350192448360658141c12651d35ba5f32b07",
+      "createdAt": "2026-12-11T11:04:44Z",
+      "priceUsd": 0.0000665404587275969,
+      "volume24hUsd": 29749040.620798,
+      "liquidityUsd": 6729468.3777,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    }
+  ]
+}
