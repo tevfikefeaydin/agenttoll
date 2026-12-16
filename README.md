@@ -17,6 +17,15 @@
 
 Fresh-pool discovery, token safety checks, sampled radar history, wallet activity and market data share one API. Base market and chain data always use mainnet; a self-hosted instance can accept payments on Base Sepolia without changing the data network.
 
+## Agent integrations
+
+[Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest) · [Base pool skill](https://agenttoll.app/agenttoll-base-pools.md) · [x402 listing](https://x402-list.com/services/agenttoll)
+
+Preview the skill with `npx skills add tevfikefeaydin/agenttoll --list`. Install with `npx skills add tevfikefeaydin/agenttoll --skill agenttoll-base-pools`.
+In Claude Code, run `/plugin marketplace add tevfikefeaydin/agenttoll` then `/plugin install agenttoll@agenttoll-tools`. The plugin contains instructions only. It does not install a wallet or the MCP server.
+
+Try asking “Compare the Base Scout and Watch Radar prices. Get unsigned quotes only.” The [skill index](https://agenttoll.app/.well-known/agent-skills/index.json) includes the content digest.
+
 ## Choose a Base pool API
 
 - [Base Scout](https://agenttoll.app/base-scout.html) — screen up to four new pools by liquidity and token risk. Use `scout_new_tokens` ($0.008). Treat missing checks as unknown.
@@ -213,7 +222,7 @@ The [CrewAI Python example](examples/PYTHON.md) uses a separate bounded client w
 
 ## MCP
 
-The MCP package is version 0.14.1, with 21 paid tools and two free tools. Start without AGENT_PRIVATE_KEY for quote-only mode:
+This checkout targets MCP 0.14.1. Check availability with `npm view agenttoll-mcp@0.14.1 version` before using the pinned example. If unpublished, use the unsigned HTTP guides above or build the reviewed source locally. Start without AGENT_PRIVATE_KEY for quote-only mode:
 
 ```json
 {
@@ -230,7 +239,7 @@ The free tools are get_payment_budget and get_payment_quote. Paid tools are get_
 
 Add AGENT_PRIVATE_KEY to enable payments, and AGENTTOLL_BUDGET_USDC to choose a session limit. MCP defaults to the hosted mainnet origin and requires AGENTTOLL_RECIPIENT for a custom origin. get_payment_quote accepts registered endpoint paths, never arbitrary URLs. Tool cancellation propagates to payment HTTP requests. See [mcp/README.md](mcp/README.md) for all prices and configuration.
 
-Upgrade installations of 0.13.0 or earlier by changing the package argument to `agenttoll-mcp@0.14.1` and restarting the MCP process. Version 0.14.1 has the same tools as 0.14.0 and only updates dependencies, which clears the zod advisory `npm audit` reports for 0.14.0. Those older published packages do not provide the free quote/budget tools or the documented cumulative budget, trusted-recipient and cancellation controls. A process already running old code does not update itself.
+Upgrade installations of 0.13.0 or earlier by changing the package argument to `agenttoll-mcp@0.14.1` and restarting the MCP process. Version 0.14.1 has the same tools as 0.14.0 and only updates dependencies, which clears the zod advisory `npm audit` reports for 0.14.0. Versions through 0.13.0 do not provide the free quote/budget tools or the documented cumulative budget, trusted-recipient and cancellation controls. A process already running old code does not update itself.
 
 The HTTP service uses **x402 v2**. Send the signed retry as `PAYMENT-SIGNATURE`, not legacy `X-PAYMENT`; read the quote from `PAYMENT-REQUIRED` and receipt from `PAYMENT-RESPONSE`. Use a v2 client rather than merely renaming a v1 payload's header. A rejected legacy request receives explicit migration guidance. Keep address-watch cursors opaque and pass them unchanged; only the initial `since` value may be an ISO timestamp.
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.tevfikefeaydin/agenttoll",
-  "description": "21 paid data tools plus free quote/budget inspection, with bounded USDC payments on Base.",
+  "description": "Screen new Base pools, check token risks and watch listings. Free quotes, paid data via x402.",
   "repository": {
     "url": "https://github.com/tevfikefeaydin/agenttoll",
     "source": "github"
@@ -67,5 +67,7 @@
         }
       ]
     }
-  ]
+  ],
+  "title": "AgentToll — Base Scout and Watch Radar",
+  "websiteUrl": "https://agenttoll.app/"
 }

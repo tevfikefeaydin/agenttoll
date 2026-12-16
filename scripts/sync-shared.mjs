@@ -1,5 +1,7 @@
 // Run with node --import tsx. Package-local copies let the MCP tarball stand alone.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { ENDPOINTS } from '../src/endpoints.ts';
 
 const check = process.argv.includes('--check');
@@ -16,6 +18,20 @@ const outputs = new Map([
   ['mcp/version.ts', '// Generated from mcp/package.json; do not edit.\nexport const MCP_VERSION = ' + JSON.stringify(version) + ';\n'],
   ['mcp/server.json', JSON.stringify(registry, null, 2) + '\n'],
 ]);
+// The production image contains only the validated public copies.
+const skillPath = 'plugins/agenttoll/skills/agenttoll-base-pools/SKILL.md';
+if (check || existsSync(new URL('../' + skillPath, import.meta.url))) {
+  const skill = read(skillPath).replace(/\r\n/g, '\n');
+  const description = skill.match(/^description: (.+)$/m)?.[1];
+  if (!description || !skill.startsWith('---\nname: agenttoll-base-pools\n')) throw new Error('Invalid pool skill');
+  const index = {
+    $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+    skills: [{ name: 'agenttoll-base-pools', type: 'skill-md', description,
+      url: '/agenttoll-base-pools.md', digest: 'sha256:' + createHash('sha256').update(skill).digest('hex') }],
+  };
+  outputs.set('public/agenttoll-base-pools.md', skill);
+  outputs.set('public/agent-skills.json', JSON.stringify(index, null, 2) + '\n');
+}
 let failed = false;
 for (const [file, content] of outputs) {
   let current = ''; try { current = read(file); } catch {}

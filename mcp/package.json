@@ -2,7 +2,7 @@
   "name": "agenttoll-mcp",
   "version": "0.14.1",
   "mcpName": "io.github.tevfikefeaydin/agenttoll",
-  "description": "MCP server for AgentToll - pay-per-call data APIs for AI agents, paid in USDC on Base via x402",
+  "description": "AgentToll MCP for Base Scout token safety and Watch Radar pool monitoring. Free quotes, paid Base data via x402 and USDC.",
   "type": "module",
   "bin": {
     "agenttoll-mcp": "dist/server.js"
@@ -21,7 +21,13 @@
     "base",
     "ai-agents",
     "micropayments",
-    "usdc"
+    "usdc",
+    "mcp-server",
+    "base-scout",
+    "watch-radar",
+    "token-safety",
+    "liquidity-pools",
+    "onchain-data"
   ],
   "license": "MIT",
   "repository": {
@@ -42,5 +48,6 @@
   },
   "engines": {
     "node": ">=22"
-  }
+  },
+  "homepage": "https://agenttoll.app/#mcp"
 }

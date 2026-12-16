@@ -174,7 +174,12 @@
             }
           }
         },
-        "operationId": "get_price"
+        "operationId": "get_price",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/gas": {
@@ -293,7 +298,12 @@
             }
           }
         },
-        "operationId": "get_base_gas"
+        "operationId": "get_base_gas",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/trending": {
@@ -413,7 +423,12 @@
             }
           }
         },
-        "operationId": "get_trending"
+        "operationId": "get_trending",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/token/{address}": {
@@ -524,7 +539,12 @@
             }
           }
         },
-        "operationId": "get_base_token_price"
+        "operationId": "get_base_token_price",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/address/{address}": {
@@ -637,7 +657,12 @@
             }
           }
         },
-        "operationId": "get_base_address_info"
+        "operationId": "get_base_address_info",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/trending": {
@@ -758,7 +783,12 @@
             }
           }
         },
-        "operationId": "get_base_trending_pools"
+        "operationId": "get_base_trending_pools",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/radar": {
@@ -893,7 +923,12 @@
             }
           }
         },
-        "operationId": "get_new_token_radar"
+        "operationId": "get_new_token_radar",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/feargreed": {
@@ -1013,7 +1048,12 @@
             }
           }
         },
-        "operationId": "get_fear_greed"
+        "operationId": "get_fear_greed",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/brief": {
@@ -1137,7 +1177,12 @@
             }
           }
         },
-        "operationId": "get_market_brief"
+        "operationId": "get_market_brief",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/try/premium": {
@@ -1256,7 +1301,12 @@
             }
           }
         },
-        "operationId": "get_try_premium"
+        "operationId": "get_try_premium",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/try/spread": {
@@ -1386,7 +1436,12 @@
             }
           }
         },
-        "operationId": "get_try_spread"
+        "operationId": "get_try_spread",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/portfolio/{address}": {
@@ -1542,7 +1597,12 @@
             }
           }
         },
-        "operationId": "get_base_portfolio"
+        "operationId": "get_base_portfolio",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/safety/{address}": {
@@ -1811,7 +1871,12 @@
             }
           }
         },
-        "operationId": "check_token_safety"
+        "operationId": "check_token_safety",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/name/{nameOrAddress}": {
@@ -1924,7 +1989,12 @@
             }
           }
         },
-        "operationId": "resolve_basename"
+        "operationId": "resolve_basename",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/watch/address/{address}": {
@@ -2067,7 +2137,12 @@
             }
           }
         },
-        "operationId": "watch_base_address"
+        "operationId": "watch_base_address",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/watch/radar": {
@@ -2200,7 +2275,12 @@
             }
           }
         },
-        "operationId": "watch_new_tokens"
+        "operationId": "watch_new_tokens",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/watch/price/{symbol}": {
@@ -2338,7 +2418,12 @@
             }
           }
         },
-        "operationId": "watch_price_alert"
+        "operationId": "watch_price_alert",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/scout": {
@@ -2495,7 +2580,12 @@
             }
           }
         },
-        "operationId": "scout_new_tokens"
+        "operationId": "scout_new_tokens",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/radar/history": {
@@ -2648,7 +2738,12 @@
             }
           }
         },
-        "operationId": "get_radar_history"
+        "operationId": "get_radar_history",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/scorecard": {
@@ -2839,7 +2934,12 @@
             }
           }
         },
-        "operationId": "get_radar_scorecard"
+        "operationId": "get_radar_scorecard",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/base/fresh": {
@@ -3005,7 +3105,12 @@
             }
           }
         },
-        "operationId": "get_fresh_pools"
+        "operationId": "get_fresh_pools",
+        "security": [
+          {
+            "X402Payment": []
+          }
+        ]
       }
     },
     "/api/ready": {
@@ -3052,6 +3157,14 @@
             "type": "string"
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "X402Payment": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "PAYMENT-SIGNATURE",
+        "description": "Per-request x402 v2 authorization for the signed retry only. Send an unsigned GET first for a free HTTP 402 quote. Never provide a private key."
       }
     }
   }

@@ -1,0 +1,24 @@
+{
+  "name": "agenttoll-tools",
+  "owner": {
+    "name": "AgentToll"
+  },
+  "plugins": [
+    {
+      "name": "agenttoll",
+      "source": "./plugins/agenttoll",
+      "description": "Screen new liquidity pools on Base with AgentToll Base Scout or monitor a partial listing with Watch Radar. Use for Base pool research, token safety triage and x402 price quotes.",
+      "category": "research",
+      "keywords": [
+        "base",
+        "x402",
+        "mcp",
+        "liquidity",
+        "token-safety"
+      ]
+    }
+  ],
+  "metadata": {
+    "description": "AgentToll tools for Base liquidity pool research and x402 price previews."
+  }
+}

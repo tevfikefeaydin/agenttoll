@@ -4,7 +4,13 @@ Version 0.14.1 exposes 21 paid AgentToll tools and two free payment-inspection t
 
 Upgrade to **0.14.0 or later** for quote-only startup, session budgets, registered price and recipient checks, and cancellation/timeout protection. The previously published 0.13.0 archive does not contain those protections, even though later source changes reused that version. Version 0.14.1 has the same tools as 0.14.0 and only updates dependencies (zod 4, current x402 client), which clears the zod advisory `npm audit` reports for 0.14.0. Restart your MCP client after updating its package reference.
 
+## Base pool research
+
+Use [Base Scout](https://agenttoll.app/base-scout.html) for risk signals or [Watch Radar](https://agenttoll.app/watch-radar.html) for cursor-based monitoring. Both sample a partial listing. Start with `get_payment_quote` using `{"path":"/api/base/scout"}` or `{"path":"/api/watch/radar"}`. [Read the agent skill](https://agenttoll.app/agenttoll-base-pools.md).
+
 ## Start without a wallet
+
+Confirm the pinned version is published with `npm view agenttoll-mcp@0.14.1 version` before installing. If unavailable, use the unsigned HTTP examples in the guides.
 
 ```json
 {

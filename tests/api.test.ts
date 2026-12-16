@@ -76,6 +76,19 @@ test('API integration: payment headers, discovery network, errors and normalized
   await t.test('agent card uses the actual configured payment network', async () => {
     const body = await (await nativeFetch(base + '/.well-known/agent-card.json')).json();
     assert.equal(body.interfaces.http.payment.network, 'eip155:84532');
+    assert.ok(body.skillIndex.endsWith('/.well-known/agent-skills/index.json'));
+  });
+  await t.test('skill discovery serves a verified public document without payment', async () => {
+    const { createHash } = await import('node:crypto');
+    const response = await nativeFetch(base + '/.well-known/agent-skills/index.json');
+    assert.equal(response.status, 200);
+    const [skill] = (await response.json()).skills;
+    assert.equal(skill.url, '/agenttoll-base-pools.md');
+    const doc = await nativeFetch(base + skill.url);
+    assert.equal(doc.status, 200);
+    const bytes = Buffer.from(await doc.arrayBuffer());
+    assert.equal(skill.digest, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
+    assert.ok(bytes.toString().includes('name: agenttoll-base-pools'));
   });
   await t.test('paid URL variants remain behind the payment gate', async () => {
     for (const path of ['/api/gas', '/api/gas/', '/API/gas']) {

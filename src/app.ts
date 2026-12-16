@@ -262,7 +262,7 @@ const FREE_ENDPOINTS = [
   { path: "/api/ready", description: "Bounded facilitator and Base RPC readiness check" },
   { path: "/api/catalog", description: "This catalog" },
 ];
-const FREE_PATHS = new Set([...FREE_ENDPOINTS.map(e => e.path), "/.well-known/x402", "/.well-known/agent-card.json"]);
+const FREE_PATHS = new Set([...FREE_ENDPOINTS.map(e => e.path), "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/agent-skills/index.json"]);
 const hits = new Map<string, { n: number; reset: number }>();
 app.use((req, res, next) => {
   const pathname = normalizedPath(req.path);
@@ -478,8 +478,10 @@ app.get("/.well-known/x402", (_req, res) => res.json({ x402Version: 2, name: "ag
   network: NETWORK, dataNetwork: config.dataNetwork, payTo: PAY_TO,
   openapi: `${PUBLIC_BASE}/openapi.json`, llms: `${PUBLIC_BASE}/llms.txt`, mcp: "https://www.npmjs.com/package/agenttoll-mcp",
   resources: ENDPOINTS.filter(e => !pausedEndpoints.has(e.path)).map(e => ({ resource: `${PUBLIC_BASE}${e.path}`, price: e.price, description: e.description })) }));
+app.get("/.well-known/agent-skills/index.json", (_req, res) =>
+  res.sendFile("agent-skills.json", { root: path.join(__dirname, "..", "public") }));
 app.get("/.well-known/agent-card.json", (_req, res) => res.json({ name: "AgentToll",
-  description: "HTTP and MCP data service: Base market data, verified Basenames, safety checks and versioned radar history, paid with USDC via x402.",
+  description: "Base Scout screens new liquidity pools for token risks. Watch Radar tracks newly created pools in a partial listing. HTTP and MCP with free quotes and per-call USDC payments via x402.",
   url: PUBLIC_BASE, provider: { organization: "AgentToll", url: PUBLIC_BASE }, version: "1.0.0",
   identity: { payTo: PAY_TO }, dataNetwork: config.dataNetwork,
   interfaces: {
@@ -487,6 +489,7 @@ app.get("/.well-known/agent-card.json", (_req, res) => res.json({ name: "AgentTo
       openapi: `${PUBLIC_BASE}/openapi.json`, discovery: `${PUBLIC_BASE}/.well-known/x402` },
     mcp: { type: "stdio", package: "agenttoll-mcp", install: "npx agenttoll-mcp", registryUrl: "https://www.npmjs.com/package/agenttoll-mcp" },
   },
+  skillIndex: `${PUBLIC_BASE}/.well-known/agent-skills/index.json`,
   skills: CATALOG_ENDPOINTS.filter(e => !pausedEndpoints.has(e.path)).map(e => ({ id: e.path, name: e.description.split(":")[0].slice(0, 60), description: e.description, price: e.price, url: `${PUBLIC_BASE}${e.path}` })),
   trust: { openSource: "https://github.com/tevfikefeaydin/agenttoll", onchainStats: `${PUBLIC_BASE}/api/stats`,
     trackRecord: "https://github.com/tevfikefeaydin/agenttoll/tree/main/data/scout",

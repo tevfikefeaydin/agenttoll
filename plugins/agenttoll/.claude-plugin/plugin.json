@@ -1,0 +1,11 @@
+{
+  "name": "agenttoll",
+  "version": "1.0.0",
+  "description": "Screen new liquidity pools on Base with AgentToll Base Scout or monitor a partial listing with Watch Radar. Use for Base pool research, token safety triage and x402 price quotes.",
+  "homepage": "https://agenttoll.app/#mcp",
+  "license": "MIT",
+  "author": {
+    "name": "AgentToll",
+    "url": "https://agenttoll.app/"
+  }
+}

@@ -4,9 +4,16 @@ import { ENDPOINTS } from "../src/endpoints.ts";
 const file = new URL("../public/openapi.json", import.meta.url);
 const current = readFileSync(file, "utf8");
 const spec = JSON.parse(current);
+spec.components ??= {};
+spec.components.securitySchemes ??= {};
+spec.components.securitySchemes.X402Payment = {
+  type: "apiKey", in: "header", name: "PAYMENT-SIGNATURE",
+  description: "Per-request x402 v2 authorization for the signed retry only. Send an unsigned GET first for a free HTTP 402 quote. Never provide a private key."
+};
 for (const endpoint of ENDPOINTS) {
   const operation = (spec.paths[endpoint.path] ??= {}).get ??= {};
   operation.summary = endpoint.description;
+  operation.security = [{ X402Payment: [] }];
   operation.operationId = endpoint.tool;
   operation["x-payment-info"] ??= { price: { currency: "USD", mode: "fixed" } };
   operation["x-payment-info"].price.amount = endpoint.price.slice(1);

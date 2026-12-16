@@ -1,0 +1,4 @@
+interface:
+  display_name: "AgentToll Base Pools"
+  short_description: "Compare Scout and Radar or preview Base pool API costs"
+  default_prompt: "Use $agenttoll-base-pools to compare Base Scout and Watch Radar without spending."

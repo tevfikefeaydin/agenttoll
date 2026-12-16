@@ -8,6 +8,7 @@
     { "source": "/llms.txt", "has": [{ "type": "host", "value": "agenttoll-pi.vercel.app" }], "destination": "https://agenttoll.app/llms.txt", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/.well-known/agent-skills/index.json", "destination": "/agent-skills.json" },
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/favicon.ico", "destination": "/icon.png" },
     { "source": "/run", "destination": "/run.html" },

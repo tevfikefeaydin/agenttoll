@@ -15,10 +15,16 @@ for (const endpoint of ENDPOINTS) {
   const op = spec.paths[endpoint.path]?.get;
   if (!op || op.operationId !== endpoint.tool || op["x-payment-info"]?.price?.amount !== endpoint.price.slice(1)) problems.push(`OpenAPI identity/price mismatch: ${endpoint.path}`);
   if (!op?.responses?.["200"]?.content?.["application/json"]?.example) problems.push(`Missing example: ${endpoint.path}`);
+  if (!op?.responses?.["402"] || !op.security?.some(item => Array.isArray(item.X402Payment)) ||
+      !op["x-payment-info"]?.protocols?.some(protocol => protocol.x402?.version === 2)) {
+    problems.push("Missing x402 discovery metadata: " + endpoint.path);
+  }
   const tool = tools.find(match => match[1] === endpoint.tool);
   const call = tool?.[2].match(/call\(\s*(?:"([^"]+)"|`([^`]+)`)/);
   if (!call || normalize(call[1] ?? call[2]) !== normalize(endpoint.path)) problems.push(`MCP tool path mismatch: ${endpoint.tool}`);
 }
+const scheme = spec.components?.securitySchemes?.X402Payment;
+if (scheme?.type !== "apiKey" || scheme.in !== "header" || scheme.name !== "PAYMENT-SIGNATURE") problems.push("Invalid x402 signature header");
 const paidPaths = Object.entries(spec.paths).filter(([, operation]) => operation.get?.["x-payment-info"]);
 if (paidPaths.length !== ENDPOINTS.length) problems.push("OpenAPI has an unregistered paid path");
 for (const name of ["get_payment_quote", "get_payment_budget"]) if (!new RegExp(`server\\.tool\\(\\s*"${name}"`).test(server)) problems.push(`Missing free MCP tool ${name}`);
