@@ -7,6 +7,13 @@ Identity: agenttoll.base.eth
 Source: https://github.com/tevfikefeaydin/agenttoll
 This is the independent project at agenttoll.app; similarly named services have different operators and contracts.
 
+## Choose a Base pool API
+
+- [Base Scout](https://agenttoll.app/base-scout.html) — screen up to four new pools by liquidity and token risk. Use `scout_new_tokens` ($0.008). Treat missing checks as unknown.
+- [Watch Radar](https://agenttoll.app/watch-radar.html) — monitor a partial ranked listing with `watch_new_tokens` ($0.003 per poll, including empty results). Save the returned cursor and pass it as `since`.
+
+Both guides include a free unsigned HTTP 402 quote and a sample response. Scout selects its own pools and cannot take a Watch Radar cursor.
+
 ## Payment and MCP
 
 x402 v2 carries the quote in PAYMENT-REQUIRED, the signed retry in PAYMENT-SIGNATURE and the receipt in PAYMENT-RESPONSE. An unsigned request only inspects a quote. Handler errors before settlement are not billed; a lost response or timeout after signing can have an unknown outcome. Inspect the receipt/wallet before retrying.

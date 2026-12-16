@@ -30,4 +30,6 @@
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
+  <url><loc>https://agenttoll.app/base-scout.html</loc></url>
+  <url><loc>https://agenttoll.app/watch-radar.html</loc></url>
 </urlset>

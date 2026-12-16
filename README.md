@@ -17,6 +17,13 @@
 
 Fresh-pool discovery, token safety checks, sampled radar history, wallet activity and market data share one API. Base market and chain data always use mainnet; a self-hosted instance can accept payments on Base Sepolia without changing the data network.
 
+## Choose a Base pool API
+
+- [Base Scout](https://agenttoll.app/base-scout.html) — screen up to four new pools by liquidity and token risk. Use `scout_new_tokens` ($0.008). Treat missing checks as unknown.
+- [Watch Radar](https://agenttoll.app/watch-radar.html) — monitor a partial ranked listing with `watch_new_tokens` ($0.003 per poll, including empty results). Save the returned cursor and pass it as `since`.
+
+Both guides include a free unsigned HTTP 402 quote and a sample response. Scout selects its own pools and cannot take a Watch Radar cursor.
+
 ## Inspect a token in the browser
 
 The browser flow at `/inspect.html` includes a free, dated report captured from real provider data. Paste a Base token contract address, check the price without connecting a wallet, then approve one USDC payment to receive the eight-check report. It uses the existing `/api/base/safety/:address` endpoint ($0.003), preserves missing evidence, and offers a settlement receipt and JSON download. A report can be cached for up to five minutes. Ambiguous signed failures require checking the wallet before another payment can be requested.

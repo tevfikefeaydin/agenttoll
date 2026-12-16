@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Base Scout | New Base pools and token safety API | AgentToll</title>
+  <meta name="description" content="Screen new liquidity pools on Base in one API call. Set a liquidity floor and review token risks before adding a pool to your watchlist.">
+  <link rel="canonical" href="https://agenttoll.app/base-scout.html">
+  <meta property="og:title" content="Base Scout | New Base pools and token safety API">
+  <meta property="og:description" content="Screen new liquidity pools on Base in one API call. Set a liquidity floor and review token risks before adding a pool to your watchlist.">
+  <meta property="og:url" content="https://agenttoll.app/base-scout.html">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://agenttoll.app/og.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+@@SITE_HEADER@@
+<main>
+  <p class="eyebrow">BASE MAINNET / x402 / @@PRICE@@ USDC PER CALL</p>
+  <h1>Base Scout</h1>
+  <p class="lead">Screen new liquidity pools on Base in one API call. Set a liquidity floor and review token risks before adding a pool to your watchlist.</p>
+  <p>GET <code>@@PATH@@</code> · MCP <code>@@TOOL@@</code></p>
+  <div class="grid">
+    <section>
+      <h2>Check the price for free</h2>
+      <p>Run this unsigned request without a wallet. HTTP 402 returns a quote. Only a separately signed request can pay for data.</p>
+      <pre>curl -i "https://agenttoll.app@@PATH@@?minLiquidity=25000&amp;pools=3"</pre>
+      <p>Request up to three pools with at least $25,000 in reported liquidity. The default floor is $15,000. Choose 1–4 pools with <code>pools</code> (default 3).</p>
+    </section>
+    <section>
+      <h2>Read the result</h2>
+      <p>Illustrative excerpt from a paid response</p>
+      <pre>{
+  "pools": [{
+    "safety": {
+      "verdict": "caution",
+      "unchecked": ["concentration"]
+    }
+  }]
+}</pre>
+      <p>Review <code>failed</code>, <code>warnings</code> and <code>unchecked</code> together. A missing check stays unknown. If <code>safety</code> is null, no assessment was available. Even a clear verdict cannot guarantee safety.</p>
+    </section>
+  </div>
+  <h2>Choosing between the two APIs</h2>
+  <p>Use Scout for a short list with safety checks and Watch Radar for repeated polls. Both sample a ranked listing. Scout selects its own pools. To inspect a specific token from Radar, use the <a href="/inspect.html#example-report">token inspector with a free example</a>.</p>
+  <nav class="next" aria-label="Related resources"><a href="/watch-radar.html">Monitor new pools with Watch Radar →</a><a href="/#mcp">Set up MCP</a><a href="/openapi.json">OpenAPI</a><a href="/api/demo">Free sample responses</a></nav>
+</main>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Watch Radar | New Base liquidity pool monitoring API | AgentToll</title>
+  <meta name="description" content="Track newly created pools on Base between agent runs. Save a timestamp after each successful poll and use it to filter the next listing.">
+  <link rel="canonical" href="https://agenttoll.app/watch-radar.html">
+  <meta property="og:title" content="Watch Radar | New Base liquidity pool monitoring API">
+  <meta property="og:description" content="Track newly created pools on Base between agent runs. Save a timestamp after each successful poll and use it to filter the next listing.">
+  <meta property="og:url" content="https://agenttoll.app/watch-radar.html">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://agenttoll.app/og.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+@@SITE_HEADER@@
+<main>
+  <p class="eyebrow">BASE MAINNET / x402 / @@PRICE@@ USDC PER CALL</p>
+  <h1>Watch Radar</h1>
+  <p class="lead">Track newly created pools on Base between agent runs. Save a timestamp after each successful poll and use it to filter the next listing.</p>
+  <p>GET <code>@@PATH@@</code> · MCP <code>@@TOOL@@</code></p>
+  <div class="grid">
+    <section>
+      <h2>Check the price for free</h2>
+      <p>Run this unsigned request without a wallet. HTTP 402 returns a quote. Only a separately signed request can pay for data.</p>
+      <pre>curl -i "https://agenttoll.app@@PATH@@"</pre>
+      <p>Start without <code>since</code>. After processing a paid response, save its <code>cursor</code>. URL-encode it as <code>?since=</code> on the next request. Each paid poll costs the same even when no pools match.</p>
+    </section>
+    <section>
+      <h2>Read the result</h2>
+      <p>Illustrative excerpt from a paid response</p>
+      <pre>{
+  "count": 0,
+  "pools": [],
+  "cursor": "2026-08-05T13:01:33Z",
+  "partial": true
+}</pre>
+      <p>This example found no pools created after the previous cursor in the current ranked sample. Liquidity filters and late indexing can hide pools. An empty result cannot rule out new launches.</p>
+    </section>
+  </div>
+  <h2>Choosing between the two APIs</h2>
+  <p>Use Scout for a short list with safety checks and Watch Radar for repeated polls. Both sample a ranked listing. Scout selects its own pools. To inspect a specific token from Radar, use the <a href="/inspect.html#example-report">token inspector with a free example</a>.</p>
+  <nav class="next" aria-label="Related resources"><a href="/base-scout.html">Screen pools with Base Scout →</a><a href="/#mcp">Set up MCP</a><a href="/openapi.json">OpenAPI</a><a href="/api/demo">Free sample responses</a></nav>
+</main>
+</body>
+</html>

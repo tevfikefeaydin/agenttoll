@@ -83,7 +83,7 @@ const definitions = [
   {
     "route": "GET /api/base/scout",
     "price": "$0.008",
-    "description": "New token scan with a safety verdict attached: today's new Base pools above your liquidity floor, each already checked for honeypot, taxes and owner powers. One call instead of N+1",
+    "description": "Base Scout: screen up to 4 new Base liquidity pools by USD liquidity and token safety in one call. Check warnings and unchecked fields. Safety can be null.",
     "tool": "scout_new_tokens"
   },
   {
@@ -119,7 +119,7 @@ const definitions = [
   {
     "route": "GET /api/watch/radar",
     "price": "$0.003",
-    "description": "New pool watch within a limited ranked radar listing. Returns an ISO cursor and explicit partial coverage; the listing can omit pools",
+    "description": "Watch Radar: monitor new Base liquidity pools by creation time. Pass the ISO cursor as since on the next poll. The ranked listing is partial and may miss pools.",
     "tool": "watch_new_tokens"
   },
   {

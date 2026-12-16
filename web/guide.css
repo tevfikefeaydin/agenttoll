@@ -1,0 +1,18 @@
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.6}
+a{color:var(--blue-soft);text-underline-offset:4px}
+main{width:min(1080px,90%);margin:clamp(32px,6vw,84px) auto;overflow-wrap:anywhere}
+h1,h2{line-height:1.12;letter-spacing:-.035em;margin:0 0 16px}
+h1{font-size:clamp(42px,7vw,80px)}
+h2{font-size:26px}
+p{max-width:65ch;color:var(--muted)}
+.eyebrow,code,pre{font-family:var(--mono)}
+.eyebrow{font-size:13px;color:var(--green);letter-spacing:.06em}
+.lead{font-size:clamp(18px,2vw,22px);max-width:56ch}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:40px 0}
+section{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,32px)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--bg);border-radius:10px;font-size:14px;color:var(--green)}
+code{color:var(--text)}
+.next{border-top:1px solid var(--line);padding-top:24px;margin-top:32px;display:flex;flex-wrap:wrap;gap:16px 32px}
+.next a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:800px){.grid{grid-template-columns:1fr;margin:24px 0}}

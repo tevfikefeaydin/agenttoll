@@ -133,7 +133,7 @@
   <div class="wrap">
     <h2>Connect your agent to the same data.</h2>
     <p class="sub">Use HTTP or MCP to request onchain data. Start with a free price quote; enable payments only when you are ready. This demo quotes fresh-pool data, a separate API product.</p>
-    <div class="developer-links"><a href="/openapi.json">OpenAPI reference</a><a href="#mcp">MCP setup</a><a href="https://github.com/tevfikefeaydin/agenttoll">Source on GitHub</a></div>
+    <div class="developer-links"><a href="/base-scout.html">Screen new pools with Base Scout</a><a href="/watch-radar.html">Monitor pools with Watch Radar</a><a href="/openapi.json">OpenAPI reference</a><a href="#mcp">MCP setup</a><a href="https://github.com/tevfikefeaydin/agenttoll">Source on GitHub</a></div>
     <div class="demo">
       <div class="demo-head">
         <span class="demo-title">Live demo · <code>GET /api/base/fresh</code></span>
@@ -203,7 +203,7 @@ console.log(<span class="k">await</span> client.getPaymentQuote(
         <thead><tr><th scope="col">Endpoint</th><th scope="col">What you get</th><th scope="col">USDC per call</th></tr></thead>
         <tbody>
           <tr><td><code>GET /api/base/safety/:address</code></td><td>Token safety checks: honeypot simulation, taxes, owner privileges, holder concentration, liquidity risk, deployer history</td><td class="price">$0.003</td></tr>
-          <tr><td><code>GET /api/base/scout</code></td><td>Radar + safety in one call: today's new pools, each with a verdict already attached</td><td class="price">$0.008</td></tr>
+          <tr><td><a href="/base-scout.html">Base Scout</a> <code>GET /api/base/scout</code></td><td>Screen up to four new Base pools with token safety checks where available</td><td class="price">$0.008</td></tr>
           <tr><td><code>GET /api/base/fresh</code></td><td>Recent pool-creation events observed on Base; token attribution may be unavailable</td><td class="price">$0.004</td></tr>
           <tr><td><code>GET /api/base/radar/history</code></td><td>A past day's snapshot, exactly as committed to public git the day it was taken</td><td class="price">$0.002</td></tr>
           <tr><td><code>GET /api/base/scorecard</code></td><td>The radar's track record: verdicts then vs prices now, per cohort</td><td class="price">$0.005</td></tr>
@@ -221,7 +221,7 @@ console.log(<span class="k">await</span> client.getPaymentQuote(
           <tr><td><code>GET /api/try/premium</code></td><td>Turkish lira premium: implied vs official USD/TRY</td><td class="price">$0.002</td></tr>
           <tr><td><code>GET /api/try/spread</code></td><td>Turkish exchange spread: BTCTurk and Paribu TRY quotes vs the global price</td><td class="price">$0.002</td></tr>
           <tr><td><code>GET /api/watch/address/:address</code></td><td>New activity for a Base address since your cursor</td><td class="price">$0.002</td></tr>
-          <tr><td><code>GET /api/watch/radar</code></td><td>Only the pools that appeared since your cursor</td><td class="price">$0.003</td></tr>
+          <tr><td><a href="/watch-radar.html">Watch Radar</a> <code>GET /api/watch/radar</code></td><td>Pools created after your cursor within a partial ranked listing</td><td class="price">$0.003</td></tr>
           <tr><td><code>GET /api/watch/price/:symbol</code></td><td>Price alert check against your reference and threshold</td><td class="price">$0.001</td></tr>
           <tr><td><code>GET /api/catalog</code></td><td>Machine-readable catalog of everything for sale</td><td class="price free">free</td></tr>
           <tr><td><code>GET /api/demo</code></td><td>Sample response shapes for every paid endpoint</td><td class="price free">free</td></tr>

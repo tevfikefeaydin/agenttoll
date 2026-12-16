@@ -9,7 +9,7 @@ const check = process.argv.includes('--check');
 // The deployed CSP permits inline styles. Keep source CSS shared while shipping
 // it inside each generated page, matching the existing site's security policy.
 function inlineStyles(html) {
-  return html.replace(/<link rel="stylesheet" href="\/(inspect|research|home|site)\.css">/g, (_tag, name) =>
+  return html.replace(/<link rel="stylesheet" href="\/(inspect|research|home|site|guide)\.css">/g, (_tag, name) =>
     '<style>\n' + readFileSync(new URL('../web/' + name + '.css', import.meta.url), 'utf8') + '</style>');
 }
 function siteHeader(page) {
@@ -56,6 +56,17 @@ const home = readFileSync(new URL('../web/home.html', import.meta.url), 'utf8')
     return homeFields[name];
   });
 output('index.html', inlineStyles(home));
+for (const [slug, path] of [['base-scout', '/api/base/scout'], ['watch-radar', '/api/watch/radar']]) {
+  const entry = ENDPOINT_MANIFEST.find(endpoint => endpoint.path === path);
+  if (!entry) throw new Error('Missing guide endpoint: ' + path);
+  const fields = { SITE_HEADER: siteHeader('guide'), PRICE: escapeHtml(entry.price.slice(1)), TOOL: escapeHtml(entry.tool), PATH: path };
+  const guide = readFileSync(new URL('../web/' + slug + '.html', import.meta.url), 'utf8')
+    .replace(/@@([A-Z_]+)@@/g, (_, key) => {
+      if (!Object.hasOwn(fields, key)) throw new Error('Unknown guide field: ' + key);
+      return fields[key];
+    });
+  output(slug + '.html', inlineStyles(guide));
+}
 for (const name of ['research.html', 'shared-report.html']) {
   output(name, inlineStyles(readFileSync(new URL('../web/' + name, import.meta.url), 'utf8').replace('@@SITE_HEADER@@', () => siteHeader(name === 'research.html' ? 'research' : 'shared'))));
 }
