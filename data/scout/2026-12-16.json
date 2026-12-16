@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-16",
+  "at": "2026-12-16T03:00:21.333Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 4,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "NOAF  / WETH",
+      "pool": "0x4c9672d19e73d5d2d06b8b377837d63082992a91644eba1de041cbc688fa376a",
+      "token": "0x321bd19ec09127b68994b76511b935efb1dca39c",
+      "createdAt": "2026-12-16T02:51:43Z",
+      "priceUsd": 0.0898849924850775,
+      "volume24hUsd": 177707.496943954,
+      "liquidityUsd": 134784325.7731,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "United Stat es Oi l Ind ex / WETH",
+      "pool": "0x85aa71bf867b2e64c2cf627fa1b99523c5f76a15cb281fe83228bcd192ba0a8d",
+      "token": "0x221fb81b4bbd80bf586bb3a98c8c5091b3cb692c",
+      "createdAt": "2026-12-16T02:51:35Z",
+      "priceUsd": 0.0886580450967931,
+      "volume24hUsd": 150695.605131399,
+      "liquidityUsd": 132957852.2818,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Nation al Oi l Tru s t Fu n d / WETH",
+      "pool": "0xf22836a8f11652aafca45156c4e944ad0c97c125404e204ac4f2268c33d81909",
+      "token": "0x38a559cf21dac48e4fcd32966f5f2c1c0ae89cf6",
+      "createdAt": "2026-12-16T02:51:44Z",
+      "priceUsd": 0.00138725043431402,
+      "volume24hUsd": 139867.255510632,
+      "liquidityUsd": 2079407.9065,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "PROJECT VIDA / WETH",
+      "pool": "0x7b9f51c0f232a921540086d22417dda258a2f4ffd27a4bda338e801a815227ec",
+      "token": "0x2b6cbe4566020fc41427a4fb913c5e6d8ecbebd2",
+      "createdAt": "2026-12-16T02:51:43Z",
+      "priceUsd": 0.0745305324383065,
+      "volume24hUsd": 88035.3677534724,
+      "liquidityUsd": 111709718.8369,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
