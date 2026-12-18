@@ -215,7 +215,6 @@ export const DISCOVERY: Record<string, Discovery> = {
       "chain": "base",
       "date": "2026-08-06",
       "at": "2026-08-06T10:57:00.000Z",
-      "settlement": "0x2222...2222",
       "summary": {
         "found": 3,
         "checked": 3,

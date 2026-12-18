@@ -3,17 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AgentToll — one real run, start to finish</title>
-<meta name="description" content="A replay of a recorded AgentToll run on Base mainnet, with current explanatory text and links to its two payment transactions.">
+<title>AgentToll — illustrative replay, start to finish</title>
+<meta name="description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AgentToll">
-<meta property="og:title" content="AgentToll — one real run, start to finish">
-<meta property="og:description" content="Recorded Base mainnet data with current explanatory text and links to the two payment transactions. A replay, not live data.">
+<meta property="og:title" content="AgentToll — illustrative replay, start to finish">
+<meta property="og:description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
 <meta property="og:url" content="https://agenttoll.app/run">
 <meta property="og:image" content="https://agenttoll.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="AgentToll — one real run, start to finish">
-<meta name="twitter:description" content="Recorded Base mainnet data with current explanatory text and links to the two payment transactions. A replay, not live data.">
+<meta name="twitter:title" content="AgentToll — illustrative replay, start to finish">
+<meta name="twitter:description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
 <meta name="twitter:image" content="https://agenttoll.app/og.png">
 <link rel="canonical" href="https://agenttoll.app/run">
 <link rel="icon" href="/icon.png" type="image/png">
@@ -293,37 +293,36 @@
 <body>
 <div class="wrap">
   <header>
-    <p class="eyebrow">Product demo · recorded run</p>
-    <h1>One real run of AgentToll, start to finish.</h1>
+    <p class="eyebrow">Product demo · static replay</p>
+    <h1>Two paid AgentToll calls, start to finish.</h1>
     <p class="standfirst">
-      This replay combines data from a recorded Base mainnet run with explanatory
-      text updated for the current API. It is not a live result or a verbatim transcript.
-      The run paid for two calls; both settlement links are below. A settlement
-      transaction proves payment, not the contents of the displayed response.
+      This static, illustrative replay shows how an agent pays for two calls on Base.
+      Wallet addresses and transaction IDs are redacted. Playback makes no API calls
+      and sends no payments.
     </p>
   </header>
 
-  <section class="receipt" aria-label="What this run cost and where to verify it">
+  <section class="receipt" aria-label="Example call costs">
     <div class="receipt-head">
-      <span class="receipt-title">Settlement receipt</span>
-      <span class="receipt-note">Base mainnet · 10 August 2026</span>
+      <span class="receipt-title">Example receipt</span>
+      <span class="receipt-note">Base mainnet</span>
     </div>
     <dl class="rows">
       <div class="row">
         <dt>Paid from</dt>
-        <dd>0xffffffffffffffffffffffffffffffffffff001d</dd>
+        <dd>[redacted]</dd>
       </div>
       <div class="row">
         <dt>Paid to</dt>
-        <dd>0xE55359021a6a22d8385b827405991C56075f56F8 <span class="label">agenttoll.base.eth</span></dd>
+        <dd>[redacted]</dd>
       </div>
       <div class="row">
         <dt>Call 1 — $0.004</dt>
-        <dd><a href="https://basescan.org/tx/0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0034" target="_blank" rel="noopener">[redacted]</a> <span class="label">/api/base/fresh · block 49785675</span></dd>
+        <dd>tx [redacted] <span class="label">/api/base/fresh</span></dd>
       </div>
       <div class="row">
         <dt>Call 2 — $0.003</dt>
-        <dd><a href="https://basescan.org/tx/0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0014" target="_blank" rel="noopener">[redacted]</a> <span class="label">/api/base/safety · block 49785676</span></dd>
+        <dd>tx [redacted] <span class="label">/api/base/safety</span></dd>
       </div>
       <div class="row">
         <dt>Total</dt>
@@ -335,7 +334,7 @@
   <div class="terminal-shell">
     <div class="bar">
       <span class="dots"><i></i><i></i><i></i></span>
-      <span class="cmd">node scripts/demo.mjs</span>
+      <span class="cmd">Static replay</span>
       <span class="controls">
         <button id="toggle" type="button">Pause</button>
         <button id="restart" type="button">Replay</button>
@@ -359,9 +358,8 @@
       filling the gap. A token that cannot be verified is never reported as clear.
     </p>
     <p>
-      Every day's run is committed to public git with the transaction that paid for it, at
-      <a href="https://github.com/tevfikefeaydin/agenttoll/tree/main/data/scout" target="_blank" rel="noopener">data/scout</a> —
-      so a verdict cannot be quietly rewritten after the fact.
+      You can review published scout snapshots in
+      <a href="https://github.com/tevfikefeaydin/agenttoll/tree/main/data/scout" target="_blank" rel="noopener">data/scout</a> and compare changes in Git history.
     </p>
   </section>
 

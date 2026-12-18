@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import * as usage from '../src/usage-report.js';
 import { summarizeInspectionLogs } from '../src/inspection-report.js';
-import { KNOWN_OPERATOR_WALLETS } from '../src/operator-wallets.js';
+const operator = '0x' + 'ed'.repeat(20);
 
 type Row = Record<string, unknown>;
 const external = '0x' + 'ab'.repeat(20);
@@ -45,12 +45,12 @@ test('row input preserves operator, testnet, canonical endpoint and UTC breakdow
   const report = compare([
     receipt(1),
     receipt(2, { route: `/api/base/safety/${external}`, settlementAmount: '3000', t: '2026-09-15T11:00:00Z' }),
-    receipt(3, { verifiedPayer: [...KNOWN_OPERATOR_WALLETS][0] }),
+    receipt(3, { verifiedPayer: operator }),
     receipt(4, { verifiedPayer: extraOperator, t: '2026-09-21T00:00:00Z' }),
     receipt(5, { ...testnet }), receipt(6, { ...testnet, verifiedPayer: extraOperator }),
     receipt(7, { ...testnet, t: '2026-09-15T00:00:00Z' }),
     receipt(8, { route: '/api/health' }), receipt(9, { route: '/api/not-registered' }),
-  ], [extraOperator.toUpperCase().replace('0X', '0x')]);
+  ], [operator, extraOperator.toUpperCase().replace('0X', '0x')]);
   assert.equal(report.settlements.confirmedUnique, 4);
   assert.deepEqual(report.settlements.wallets, { external: 1, knownOperator: 2, returningExternal: 1 });
   assert.equal(report.settlements.usdc.external, '0.004000');

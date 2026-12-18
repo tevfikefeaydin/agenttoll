@@ -77,7 +77,7 @@
       is investigated. Hosting/network providers can maintain separate operational logs.</li>
     <li><strong>Onchain payments.</strong> x402 payments settle on Base, a public blockchain. The
       paying address, amount and timestamp are public on the network. Our
-      <code>/api/stats</code> counter reads those public transfers; verified payer and receipt
+      <code>/api/stats</code> counter reads those public transfers. We keep per-address counts privately and publish totals. Verified payer and receipt
       identifiers may also appear in the diagnostic logs described above.</li>
     <li><strong>Aggregate usage reports.</strong> We can aggregate the retained or exported server
       logs to count browser safety-check quotes, payment submissions, failure stages, confirmed

@@ -1,17 +1,19 @@
+import fs from "node:fs/promises";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromChain, getStats, scanTollLogs } from "../src/services/stats.js";
 
 const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
+process.env.AGENTTOLL_STATS_DIR = "private-fixture";
 const hosted = address(1);
 const payer = address(99);
 const baseline = { network: "base", payTo: hosted, block: 100, firstTollAt: null, lastTollAt: null, payers: { [payer]: { calls: 7, usdcUnits: "7000" } } };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 test("custom stats do not inherit a hosted baseline or another recipient's cache", async (t) => {
+  t.mock.method(fs, "readFile", async () => JSON.stringify(baseline));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes("raw.githubusercontent")) return json(baseline);
     if (url.includes("blockscout")) return json({ items: url.includes(hosted) ? Array.from({ length: 7 }, () => ({ total: { value: "1000" }, from: { hash: payer } })) : [], next_page_params: null });
     const body = JSON.parse(String(init?.body));
     return json({ result: body.method === "eth_blockNumber" ? "0x64" : [] });
@@ -20,15 +22,17 @@ test("custom stats do not inherit a hosted baseline or another recipient's cache
   assert.equal(custom.tollsCollected, 0);
   const hostedStats = await getStats(hosted, "base");
   assert.equal(hostedStats.tollsCollected, 7);
+  assert.deepEqual(hostedStats.topPayers, []);
+  assert.ok(!JSON.stringify(hostedStats).includes(payer));
   const another = await getStats(address(3), "base");
   assert.equal(another.tollsCollected, 0);
 });
 
 test("testnet statistics have separate cache and a mismatched baseline never triggers a chain scan", async (t) => {
   let rpcCalls = 0;
+  t.mock.method(fs, "readFile", async () => JSON.stringify(baseline));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = String(input);
-    if (url.includes("raw.githubusercontent")) return json(baseline);
     if (url.includes("blockscout")) return json({ items: [], next_page_params: null });
     rpcCalls++;
     return json({ result: "0x64" });
@@ -55,8 +59,8 @@ test("explicit testnet log reads use its RPC and USDC contract", async (t) => {
 });
 
 test("a compatible baseline adds only qualifying logs from the requested network", async (t) => {
+  t.mock.method(fs, "readFile", async () => JSON.stringify(baseline));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    if (String(input).includes("raw.githubusercontent")) return json(baseline);
     assert.equal(new URL(String(input)).host, "mainnet.base.org");
     const request = JSON.parse(String(init?.body));
     if (request.method === "eth_blockNumber") return json({ result: "0x66" });
@@ -79,8 +83,8 @@ test("a compatible baseline adds only qualifying logs from the requested network
 test("malformed compatible baselines cannot seed statistics or start an RPC scan", async (t) => {
   const custom = address(8);
   let rpcCalls = 0;
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom, payers: { [payer]: { calls: -2, usdcUnits: "1000" } } }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom, payers: { [payer]: { calls: -2, usdcUnits: "1000" } } });
     rpcCalls++;
     return json({ result: "0x64" });
   });
@@ -92,10 +96,10 @@ test("a baseline cannot overwrite a payer through differently cased duplicate ke
   const custom = address(10);
   const lower = address(0xab);
   const upper = `0x${lower.slice(2).toUpperCase()}`;
-  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom, payers: {
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom, payers: {
       [lower]: { calls: 7, usdcUnits: "7000" }, [upper]: { calls: 1, usdcUnits: "1000" },
-    } });
+    } }));
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     return json({ result: "0x64" });
   });
   await assert.rejects(fromChain(custom, "base"), /invalid stats baseline/i);
@@ -103,10 +107,10 @@ test("a baseline cannot overwrite a payer through differently cased duplicate ke
 
 test("a baseline cannot report positive transfer counts with too few USDC units", async (t) => {
   const custom = address(11);
-  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom, payers: {
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom, payers: {
       [payer]: { calls: 2, usdcUnits: "1" },
-    } });
+    } }));
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     return json({ result: "0x64" });
   });
   await assert.rejects(fromChain(custom, "base"), /invalid stats baseline/i);
@@ -114,8 +118,8 @@ test("a baseline cannot report positive transfer counts with too few USDC units"
 
 test("the first transfer after an empty baseline dates both ends of the history", async (t) => {
   const custom = address(12);
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom, payers: {} }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom, payers: {} });
     const request = JSON.parse(String(init?.body));
     if (request.method === "eth_blockNumber") return json({ result: "0x66" });
     if (request.method === "eth_getBlockByNumber") return json({ result: { timestamp: request.params[0] } });
@@ -134,8 +138,8 @@ test("the first transfer after an empty baseline dates both ends of the history"
 test("a timestamp outage does not claim that successfully counted blocks were unscanned", async (t) => {
   const custom = address(13);
   t.mock.method(console, "warn", () => {});
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom, firstTollAt: "1970-01-01T00:01:00.000Z", lastTollAt: "1970-01-01T00:01:00.000Z" }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom, firstTollAt: "1970-01-01T00:01:00.000Z", lastTollAt: "1970-01-01T00:01:00.000Z" });
     const request = JSON.parse(String(init?.body));
     if (request.method === "eth_blockNumber") return json({ result: "0x65" });
     if (request.method === "eth_getBlockByNumber") return json({ error: { message: "block unavailable" } });
@@ -152,9 +156,9 @@ test("a timestamp outage does not claim that successfully counted blocks were un
 
 test("an indexer with the right call count but missing revenue falls back to the baseline", async (t) => {
   const custom = address(14);
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom });
     if (url.includes("blockscout")) return json({ items: Array.from({ length: 7 }, () => ({ total: { value: "100" }, from: { hash: payer } })), next_page_params: null });
     const request = JSON.parse(String(init?.body));
     assert.equal(request.method, "eth_blockNumber");
@@ -174,8 +178,8 @@ test("the chain budget bounds a hung head request before any scan can begin", as
   let rpcCalls = 0;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(console, "warn", () => {});
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom });
     rpcCalls++;
     headSignal = init?.signal ?? undefined;
     started();
@@ -200,9 +204,9 @@ test("a hanging later indexer page cannot spend a new timeout for every page", a
   let pageSignal: AbortSignal | undefined;
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(console, "warn", () => {});
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom });
     if (url.includes("blockscout")) {
       if (++pages === 1) return json({ items: [], next_page_params: { block_number: 100 } });
       pageSignal = init?.signal ?? undefined;
@@ -225,8 +229,8 @@ test("a hanging later indexer page cannot spend a new timeout for every page", a
 test("a failed parallel lane cannot count later blocks across a missing range", async (t) => {
   const custom = address(17);
   t.mock.method(console, "warn", () => {});
+  t.mock.method(fs, "readFile", async () => JSON.stringify({ ...baseline, payTo: custom }));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
-    if (String(input).includes("raw.githubusercontent")) return json({ ...baseline, payTo: custom });
     const request = JSON.parse(String(init?.body));
     if (request.method === "eth_blockNumber") return json({ result: "0x17d4" }); // 6,100
     const start = Number.parseInt(request.params[0].fromBlock, 16);

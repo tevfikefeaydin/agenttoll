@@ -32,7 +32,6 @@ interface SnapshotPool {
 interface Snapshot {
   date: string;
   at: string;
-  settlement: string | null;
   summary: Record<string, number>;
   pools: SnapshotPool[];
 }
@@ -59,14 +58,16 @@ const listDates = () =>
 
 const getSnapshot = (revision: string, date: string) =>
   cached(`history:${revision}:${date}`, 6 * 3_600_000, async () => {
-    const snap = await rawJson<Snapshot>(revision, `${date}.json`);
+    const snap = await rawJson<Snapshot & { settlement?: string | null }>(revision, `${date}.json`);
     if (snap && (snap.date !== date || !Array.isArray(snap.pools))) throw new Error("Invalid snapshot content");
+    // Strip legacy receipts before caching or spreading the snapshot into a response.
+    if (snap) delete snap.settlement;
     return snap;
   });
 
 const integrity = "Git revision pins the published bytes. A payment transaction does not authenticate a snapshot hash or its capture time.";
 
-/** One day's snapshot, exactly as it was committed — plus its provenance. */
+/** One day's public snapshot and revision provenance. */
 export async function getRadarHistory(dateRaw?: string) {
   validateSnapshotDate(dateRaw);
   const { dates, revision } = await listDates();
@@ -89,7 +90,7 @@ export async function getRadarHistory(dateRaw?: string) {
       revision,
       commit: `https://github.com/${REPOSITORY}/commit/${revision}`,
       raw: `${rawRoot(revision)}/${date}.json`,
-      paidWith: snap.settlement ? `https://basescan.org/tx/${snap.settlement}` : null,
+      paidWith: null,
       integrity,
     },
     availableDates: { first: dates[0], last: dates[dates.length - 1], count: dates.length },

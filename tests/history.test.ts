@@ -45,10 +45,16 @@ test("history pins both index and snapshot to one immutable revision and reports
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = String(input); urls.push(url);
     if (url.includes("api.github.com")) return json({ sha: revision });
-    if (url.endsWith("index.json")) return json({ dates: ["2026-09-07"] });
+    if (url.endsWith("index.json")) return json({ dates: ["2026-09-06", "2026-09-07"] });
+    if (url.endsWith("2026-09-06.json")) return json({ date: "2026-09-06", at: "2026-09-06T10:00:00Z", summary: {}, pools: [] });
     return json({ date: "2026-09-07", at: "2026-09-07T10:00:00Z", settlement: `0x${"12".repeat(32)}`, summary: {}, pools: [] });
   });
   const result = await getRadarHistory();
+  for (const day of [result, await getRadarHistory("2026-09-06")]) {
+    assert.equal(day.provenance.paidWith, null);
+    assert.equal("settlement" in day, false);
+    assert.ok(!JSON.stringify(day).includes("12".repeat(32)));
+  }
   assert.ok(urls.filter((url) => url.includes("raw.githubusercontent")).every((url) => url.includes(`/${revision}/`)));
   assert.equal(result.provenance.revision, revision);
   assert.equal(result.provenance.commit, `https://github.com/tevfikefeaydin/agenttoll/commit/${revision}`);

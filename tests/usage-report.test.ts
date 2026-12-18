@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { summarizeUsageLogs } from '../src/usage-report.js';
 
 const external = '0x' + 'ab'.repeat(20);
-const operator = '0xffffffffffffffffffffffffffffffffffff0048';
+const operator = '0x' + 'ed'.repeat(20);
 function receipt(id: number, extra: Record<string, unknown> = {}) {
   return JSON.stringify({ schemaVersion: 2, requestId: `usage-${id}`, t: '2026-09-14T10:00:00Z',
     method: 'GET', route: '/api/gas', path: '/api/gas', client: null,
@@ -25,7 +25,7 @@ test('usage report covers paid clients, separates operators, and attributes dedu
     t: '2026-09-15T11:00:00Z', client: { name: 'agenttoll-inspect', version: '1.0.0', source: 'x-agenttoll-client' } }),
     receipt(3, { verifiedPayer: operator }), receipt(1),
     receipt(4, { route: '/api/health' }), receipt(5, { route: '/api/not-registered' })];
-  const report = summarizeUsageLogs(data);
+  const report = summarizeUsageLogs(data, [operator]);
   assert.equal(report.settlements.confirmedUnique, 3);
   assert.equal(report.settlements.usdc.external, '0.004000');
   assert.equal(report.settlements.usdc.knownOperator, '0.001000');

@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { cached, fetchWithTimeout } from "./cache.js";
 import { blockscoutFetch, fromSources } from "./sources.js";
 import { requestContext, withSignal } from "../request-context.js";
@@ -10,7 +12,7 @@ export type { StatsNetwork } from "./stats-baseline.js";
 //
 // Two independent readings of the same truth, tried in order:
 //   1. Blockscout's indexer — one paginated query, fast when it is healthy.
-//   2. The chain itself — a committed baseline plus eth_getLogs for the blocks
+//   2. The chain itself — a private baseline plus eth_getLogs for the blocks
 //      since. Slower, but it only depends on a public RPC, and Blockscout has
 //      now gone down (500s, then timeouts) three times in a month.
 const NETWORKS = {
@@ -113,8 +115,7 @@ async function fromBlockscout(payTo: string, network: StatsNetwork, signal: Abor
 
 // --- 2. The chain itself ---------------------------------------------------
 
-const RAW_BASELINE =
-  "https://raw.githubusercontent.com/tevfikefeaydin/agenttoll/main/data/stats.json";
+
 
 // keccak("Transfer(address,address,uint256)")
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
@@ -260,15 +261,16 @@ export async function scanTollLogs(
 export const LOG_CHUNK = CHUNK;
 
 /**
- * The committed baseline: every toll up to a known block, refreshed daily by
- * CI. Scanning the whole history live would be ~150 sequential getLogs calls
+ * The private baseline: every toll up to a known block, refreshed daily by
+ * the private checkpoint job. Scanning the whole history live would be ~150 sequential getLogs calls
  * and grows with the chain; this keeps the live part to the last day or so.
  */
 const baseline = (payTo: string, network: StatsNetwork, signal?: AbortSignal) => {
   const reading = cached(`stats:baseline:${network}:${payTo}`, 600_000, async () => {
-    const res = await fetchWithTimeout(RAW_BASELINE, { signal });
-    if (!res.ok) throw new Error(`Baseline store returned ${res.status}`);
-    return parseStatsBaseline(await res.json(), payTo, network);
+    const directory = process.env.AGENTTOLL_STATS_DIR;
+    if (!directory) throw new Error("No private stats baseline configured");
+    const bytes = await fs.readFile(path.join(directory, "checkpoint.json"), { encoding: "utf8", signal });
+    return parseStatsBaseline(JSON.parse(bytes), payTo, network);
   });
   return signal ? withSignal(reading, signal) : reading;
 };
@@ -393,7 +395,7 @@ async function chainTally(payTo: string, network: StatsNetwork, signal: AbortSig
 }
 
 /**
- * An indexer reporting less than our committed baseline may be incomplete.
+ * An indexer reporting less than our private baseline may be incomplete.
  * Fall back to RPC rather than silently reducing the displayed history.
  * A legacy baseline is trusted historical input, not a reorg-proof receipt.
  *
@@ -412,7 +414,7 @@ async function assertNotBehindBaseline(tally: Tally, payTo: string, network: Sta
     const seen = tally.payers.get(addr.toLowerCase());
     if (!seen || seen.calls < recorded.calls || seen.usdc < BigInt(recorded.usdcUnits)) {
       throw new Error(
-        `behind the committed baseline (${addr.slice(0, 10)}…: transfer count or USDC units are missing)`,
+        `behind the private baseline (transfer count or USDC units are missing)`,
       );
     }
   }
@@ -441,15 +443,8 @@ function summarise(t: Tally, payTo: string, network: StatsNetwork) {
     externalPayers: external.length,
     externalTolls: externalCalls,
     externalRevenueUsdc: Number(externalRevenue) / 1e6,
-    topPayers: [...t.payers.entries()]
-      .sort((a, b) => b[1].calls - a[1].calls)
-      .slice(0, 5)
-      .map(([address, p]) => ({
-        address,
-        calls: p.calls,
-        usdc: Number(p.usdc) / 1e6,
-        self: OWN_TEST_WALLETS.has(address),
-      })),
+    // Keep the legacy array shape without exposing any payer rows.
+    topPayers: [],
     firstTollAt: t.firstAt,
     lastTollAt: t.lastAt,
     truncated: t.truncated ?? false,

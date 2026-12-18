@@ -9,6 +9,64 @@ import { pathToFileURL } from 'node:url';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const allowed = (kind, file) => kind === 'stats' ? file === 'data/stats.json' : /^data\/scout\/\d{4}-\d{2}-\d{2}\.json$/.test(file);
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const matches = pattern => value => typeof value === 'string' && pattern.test(value);
+const timestamp = matches(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/);
+const iso = value => timestamp(value) && Number.isFinite(Date.parse(value));
+const count = value => Number.isSafeInteger(value) && value >= 0;
+const amount = value => Number.isFinite(value) && value >= 0;
+const list = check => value => Array.isArray(value) && value.every(check);
+const shape = fields => value => record(value) && Object.keys(value).length === Object.keys(fields).length &&
+  Object.entries(fields).every(([key, check]) => Object.hasOwn(value, key) && check(value[key]));
+
+const publicStats = shape({
+  schemaVersion: v => v === 2, network: v => v === 'base',
+  tollsCollected: count, revenueUsdc: amount, uniquePayers: count,
+  externalPayers: count, externalTolls: count, externalRevenueUsdc: amount,
+  firstTollAt: iso, lastTollAt: iso, at: iso,
+});
+
+// Market identifiers belong only in pool/token slots. Never accept receipt
+// hashes or wallet addresses embedded in display names or safety messages.
+const display = value => typeof value === 'string' && !/(?:[a-f0-9]{40}|@)/i.test(value);
+const safety = shape({ verdict: display, failed: list(display), warnings: list(display), unchecked: list(display) });
+const token = matches(/^0x[a-f0-9]{40}$/i);
+const publicScout = shape({
+  date: matches(/^\d{4}-\d\d-\d\d$/), at: iso, source: v => v === 'scout',
+  params: shape({ minLiquidity: amount, pools: count }),
+  summary: shape({ found: count, checked: count, unchecked: count, highRisk: count,
+    caution: count, insufficientData: count, clear: count }),
+  pools: list(shape({
+    name: display, pool: matches(/^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i),
+    token: v => v === null || token(v), createdAt: iso,
+    priceUsd: amount, volume24hUsd: amount, liquidityUsd: amount,
+    safety: v => v === null || safety(v),
+  })),
+});
+
+function parsePublicJson(bytes) {
+  try {
+    const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    // Preserve the original bytes, but refuse duplicate keys that JSON.parse
+    // would silently hide. Count string tokens followed by a colon.
+    let keys = 0;
+    const value = JSON.parse(json, (_, item) => {
+      if (record(item)) keys += Object.keys(item).length;
+      return item;
+    });
+    for (const [literal] of json.matchAll(/"(?:[^"\\]|\\.)*"\s*:?/g)) {
+      if (literal.endsWith(':')) keys--;
+    }
+    if (keys === 0) return value;
+  } catch { /* Parser diagnostics can contain private input. */ }
+  throw new Error('Invalid snapshot JSON');
+}
+
+export function validateSnapshot(kind, bytes) {
+  const value = parsePublicJson(bytes);
+  if (!(kind === 'stats' ? publicStats : publicScout)(value)) throw new Error('Unsafe snapshot schema');
+}
+
 function git(cwd, args, check = true, env = process.env) {
   const result = spawnSync('git', args, { cwd, env, timeout: 60_000, maxBuffer: 8 * 1024 * 1024 });
   // Auth configuration and remote diagnostics must not enter capture artifacts/logs.
@@ -35,17 +93,23 @@ export function captureSnapshot(kind, directory, cwd = process.cwd()) {
   if (!['scout', 'stats'].includes(kind)) throw new Error('Expected scout or stats capture');
   const artifact = artifactPath(cwd, directory);
   if (existsSync(path.join(artifact, 'capture.json'))) throw new Error('Refusing to overwrite a saved capture');
-  mkdirSync(artifact, { recursive: true, mode: 0o700 });
   const prefix = kind === 'scout' ? 'data/scout' : 'data/stats.json';
   const changed = Buffer.concat([
     git(cwd, ['diff', '--name-only', '-z', 'HEAD', '--', prefix]).stdout,
     git(cwd, ['ls-files', '--others', '--exclude-standard', '-z', '--', prefix]).stdout,
   ]).toString().split('\0').filter(file => allowed(kind, file));
   const revision = git(cwd, ['rev-parse', 'HEAD']).stdout.toString().trim();
-  const files = [];
+  const pending = [];
   for (const file of [...new Set(changed)].sort()) {
     if (!existsSync(path.join(cwd, file))) throw new Error('Generated snapshot was deleted; publication refused');
     const bytes = readFileSync(path.join(cwd, file));
+    validateSnapshot(kind, bytes);
+    pending.push({ file, bytes });
+  }
+  // Preflight the entire batch before writing even a partial artifact.
+  mkdirSync(artifact, { recursive: true, mode: 0o700 });
+  const files = [];
+  for (const { file, bytes } of pending) {
     const target = path.join(artifact, file);
     mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
     writeFileSync(target, bytes, { flag: 'wx', mode: 0o600 });
@@ -63,14 +127,14 @@ export function publishSnapshot(directory, cwd = process.cwd()) {
     throw new Error('Snapshot publication requires the main branch');
   }
   const artifact = artifactPath(cwd, directory);
-  const manifest = JSON.parse(readFileSync(path.join(artifact, 'capture.json'), 'utf8'));
-  if (manifest.schemaVersion !== 1 || !['scout', 'stats'].includes(manifest.kind) || !Array.isArray(manifest.files)) throw new Error('Invalid saved capture');
+  const manifest = parsePublicJson(readFileSync(path.join(artifact, 'capture.json')));
+  if (!record(manifest) || !iso(manifest.capturedAt) || manifest.schemaVersion !== 1 || !['scout', 'stats'].includes(manifest.kind) || !Array.isArray(manifest.files)) throw new Error('Invalid saved capture');
   const captures = manifest.files.map(entry => {
-    if (!allowed(manifest.kind, entry.path) || !/^[a-f0-9]{64}$/.test(entry.sha256) ||
+    if (!record(entry) || typeof entry.path !== 'string' || !allowed(manifest.kind, entry.path) || !/^[a-f0-9]{64}$/.test(entry.sha256) ||
         !(entry.baselineSha256 === null || /^[a-f0-9]{64}$/.test(entry.baselineSha256))) throw new Error('Invalid saved capture entry');
     const bytes = readFileSync(path.join(artifact, entry.path));
     if (digest(bytes) !== entry.sha256) throw new Error('Saved capture changed; publication refused');
-    JSON.parse(bytes.toString());
+    validateSnapshot(manifest.kind, bytes);
     return { ...entry, bytes };
   });
   if (!captures.length) { console.log('No newly captured data to publish'); return; }

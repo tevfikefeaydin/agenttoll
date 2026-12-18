@@ -18,7 +18,16 @@ const DEFAULT_PAY_TO = "0xe55359021a6a22d8385b827405991c56075f56f8";
 const PAY_TO = (process.env.ADDRESS ?? DEFAULT_PAY_TO).toLowerCase();
 const firstBlockInput = process.env.STATS_FROM_BLOCK ?? "49340000";
 const FIRST_BLOCK = Number(firstBlockInput);
-const OUT = path.join(process.cwd(), "data", "stats.json");
+// No public default. A checkpoint contains private per-wallet counters.
+const directory = process.env.AGENTTOLL_STATS_DIR;
+if (!directory || !path.isAbsolute(directory) || process.env.GITHUB_ACTIONS === "true") {
+  throw new Error("Use a private absolute AGENTTOLL_STATS_DIR outside the repository");
+}
+const relative = path.relative(fs.realpathSync(new URL("../", import.meta.url)), fs.realpathSync(directory));
+if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)) {
+  throw new Error("Private statistics must be outside the repository");
+}
+const OUT = path.join(directory, "checkpoint.json");
 const fullRebuild = process.argv.slice(2).includes("--full-rebuild");
 
 if (process.argv.slice(2).some(arg => arg !== "--full-rebuild")) throw new Error("Unknown argument; use --full-rebuild to rebuild history");
@@ -104,11 +113,11 @@ parseStatsBaseline(snapshot, PAY_TO, "base");
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 const temporary = `${OUT}.${randomUUID()}.tmp`;
 try {
-  fs.writeFileSync(temporary, `${JSON.stringify(snapshot, null, 2)}\n`, { flag: "wx" });
+  fs.writeFileSync(temporary, `${JSON.stringify(snapshot, null, 2)}\n`, { flag: "wx", mode: 0o600 });
   fs.renameSync(temporary, OUT);
 } finally {
   if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
 }
 const tolls = [...payers.values()].reduce((n, p) => n + p.calls, 0);
 const revenue = [...payers.values()].reduce((n, p) => n + p.usdc, 0n);
-console.log(`${OUT}: ${tolls} qualifying transfers, $${Number(revenue) / 1e6}, ${payers.size} payers, through finalized block ${target.block}`);
+console.log(`Private checkpoint: ${tolls} qualifying transfers, $${Number(revenue) / 1e6}, ${payers.size} payers, through finalized block ${target.block}`);

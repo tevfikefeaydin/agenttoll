@@ -1,20 +1,9 @@
 name: Refresh the toll baseline
 
-# /api/stats reads Blockscout first and the chain second. The chain reading
-# starts from data/stats.json and only scans the blocks since, so this keeps
-# that file close to the head: a day of drift is ~22 getLogs calls per request,
-# a month of drift is more than one request can catch up with.
-#
-# Public logs off a public RPC — no wallet, no secrets, nothing to pay for.
 on:
   schedule:
     - cron: "41 5 * * *" # 05:41 UTC daily, before the scout run
   workflow_dispatch:
-    inputs:
-      full_rebuild:
-        description: Rebuild all configured history instead of extending a verified checkpoint
-        type: boolean
-        default: false
 
 concurrency:
   group: stats-snapshot
@@ -26,34 +15,33 @@ permissions:
 jobs:
   baseline:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45 # Includes the one-time legacy migration/full rebuild.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
-      - run: npm ci
-      - run: npm run build
-      - name: Walk the chain
+      - name: Capture public Base totals
         id: capture
-        run: |
-          if [ "$FULL_REBUILD" = "true" ]; then
-            node --import tsx scripts/stats-snapshot.mjs --full-rebuild
-          else
-            node --import tsx scripts/stats-snapshot.mjs
-          fi
-        env:
-          NETWORK: base
-          FULL_REBUILD: ${{ inputs.full_rebuild }}
+        run: node scripts/public-stats.mjs
       - name: Preserve generated public JSON before publication
         id: preserve
-        if: always() && github.ref == 'refs/heads/main'
+        if: steps.capture.outcome == 'success' && github.ref == 'refs/heads/main'
         run: node scripts/publish-snapshot.mjs --capture stats --artifact-dir "$RUNNER_TEMP/stats-capture"
       - name: Publish captured data with bounded conflict-aware retries
         if: github.ref == 'refs/heads/main' && steps.capture.outcome == 'success' && steps.preserve.outcome == 'success'
-        run: node scripts/publish-snapshot.mjs --publish "$RUNNER_TEMP/stats-capture"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git_auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$git_auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $git_auth"
+          node scripts/publish-snapshot.mjs --publish "$RUNNER_TEMP/stats-capture"
       - name: Retain capture even when publication fails
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && steps.preserve.outcome == 'success' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: stats-capture-${{ github.run_id }}-${{ github.run_attempt }}

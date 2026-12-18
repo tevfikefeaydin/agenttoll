@@ -272,7 +272,10 @@ for (const script of ["keep-warm", "snapshot"] as const) {
     if (script === "snapshot") {
       const snapshot = JSON.parse(fs.readFileSync(path.join(result.data, `${date}.json`), "utf8"));
       assert.deepEqual(snapshot.pools, []);
-      assert.equal(snapshot.settlement, "0x" + "a".repeat(64));
+      assert.equal("settlement" in snapshot, false);
+      assert.equal(result.json.at(-1)?.settlement, undefined);
+      assert.doesNotMatch(result.messages, /0x[0-9a-fA-F]{64}/);
+      assert.ok(!JSON.stringify(snapshot).includes("a".repeat(64)));
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(result.data, "index.json"), "utf8")).dates, [date]);
     }
   });

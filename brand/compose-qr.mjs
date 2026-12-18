@@ -1,5 +1,6 @@
 // Builds a scannable payment card for funding the test agent wallet.
-import QRCode from "qrcode";
+import { isAddress, zeroAddress } from "viem";
+import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,11 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "out");
 
-const TO = "0xffffffffffffffffffffffffffffffffffff0048";
+const TO = process.env.AGENTTOLL_QR_RECIPIENT;
+if (!TO || !isAddress(TO) || TO === zeroAddress) {
+  throw new Error("Set AGENTTOLL_QR_RECIPIENT to a valid nonzero Base address.");
+}
+const { default: QRCode } = await import("qrcode");
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const AMOUNT_UNITS = 100000; // 0.1 USDC (6 decimals)
 
@@ -36,10 +41,8 @@ const card = `
 
   <text x="${W / 2}" y="852" font-family="Segoe UI, Arial, sans-serif" font-size="22"
         fill="#8A97AF" text-anchor="middle">Recipient (test agent wallet)</text>
-  <text x="${W / 2}" y="892" font-family="Consolas, monospace" font-size="24"
-        fill="#E8EDF7" text-anchor="middle">0x5F871F89B13f5c7f570A</text>
-  <text x="${W / 2}" y="926" font-family="Consolas, monospace" font-size="24"
-        fill="#E8EDF7" text-anchor="middle">765aA54C211323F36f78</text>
+  <text x="${W / 2}" y="908" font-family="Consolas, monospace" font-size="24"
+        fill="#E8EDF7" text-anchor="middle">${TO}</text>
 
   <rect x="120" y="962" width="660" height="52" rx="26" fill="#0B1220" stroke="#3D7BFF" stroke-width="2"/>
   <text x="${W / 2}" y="996" font-family="Segoe UI, Arial, sans-serif" font-size="24"
@@ -49,10 +52,10 @@ const card = `
         fill="#5B6B85" text-anchor="middle">Scan with any wallet — amount is prefilled (EIP-681)</text>
 </svg>`;
 
+await mkdir(out, { recursive: true });
 await sharp(Buffer.from(card))
   .composite([{ input: qr, top: 175, left: 140 }])
   .png()
   .toFile(join(out, "fund-test-wallet-qr.png"));
 
 console.log("ok fund-test-wallet-qr.png");
-console.log("uri:", uri);

@@ -61,17 +61,14 @@ try {
   const scout = await res.json();
   validateScout(scout);
   const receipt = res.headers.get("payment-response");
-  const settlement = receipt
-    ? ((decodePaymentResponseHeader(receipt) ?? {}).transaction ?? null)
-    : null;
+  // Keep receipt decoding errors fatal without publishing payment details.
+  if (receipt) decodePaymentResponseHeader(receipt);
 
   const snapshot = {
     date,
     at: scout.at,
     source: "scout",
     params: { minLiquidity: 15000, pools: 4 },
-    // Payment receipt only; it does not bind the response contents or timestamp.
-    settlement,
     summary: scout.summary,
     pools: scout.pools,
   };
@@ -89,7 +86,7 @@ try {
   fs.writeFileSync(indexFile, JSON.stringify({ dates, updatedAt: new Date().toISOString() }, null, 2) + "\n", "utf8");
 
   console.log(
-    JSON.stringify({ ok: true, date, pools: scout.pools.length, highRisk: scout.summary.highRisk, settlement, budget: client.getPaymentBudget() }),
+    JSON.stringify({ ok: true, date, pools: scout.pools.length, highRisk: scout.summary.highRisk, budget: client.getPaymentBudget() }),
   );
 } catch (error) {
   automationFailure(error, client, { date });

@@ -1,4 +1,5 @@
 """Real Git publication regressions; local bare origins only, no wallet/network."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,22 @@ import tempfile
 import unittest
 
 HELPER = Path(__file__).resolve().parents[2] / 'scripts/publish-snapshot.mjs'
+
+
+AT = '2026-09-30T12:00:00.000Z'
+STATS = dict(schemaVersion=2, network='base', tollsCollected=3, revenueUsdc=0.03,
+             uniquePayers=2, externalPayers=1, externalTolls=2, externalRevenueUsdc=0.02,
+             firstTollAt=AT, lastTollAt=AT, at=AT)
+SCOUT = dict(date='2026-09-30', at=AT, source='scout', params=dict(minLiquidity=15000, pools=4),
+             summary=dict(found=1, checked=1, unchecked=0, highRisk=0, caution=0,
+                          insufficientData=0, clear=1),
+             pools=[dict(name='Sample', pool='0x' + 'a' * 64, token='0x' + 'b' * 40,
+                         createdAt=AT, priceUsd=1, volume24hUsd=2, liquidityUsd=20000,
+                         safety=dict(verdict='clear', failed=[], warnings=[], unchecked=[]))])
+
+
+def snapshot(kind):
+    return json.dumps(STATS if kind == 'stats' else SCOUT) + '\n'
 
 
 class SnapshotPublishTests(unittest.TestCase):
@@ -71,7 +88,7 @@ class SnapshotPublishTests(unittest.TestCase):
 
     def test_scout_rebases_saved_capture_and_rebuilds_index_without_overwriting(self):
         filename = 'data/scout/2026-09-30.json'
-        captured = '{"date":"2026-09-30","settlement":"public-receipt"}\n'
+        captured = snapshot('scout')
         self.write(self.job, filename, captured)
         self.write(self.job, '.env.production', 'SECRET=excluded\n')
         self.capture('scout')
@@ -95,7 +112,7 @@ class SnapshotPublishTests(unittest.TestCase):
         self.assertNotIn('SECRET', (self.artifact / 'capture.json').read_text())
 
     def test_stats_publishes_on_current_main_and_preserves_capture(self):
-        captured = '{"block":2}\n'
+        captured = snapshot('stats')
         self.write(self.job, 'data/stats.json', captured)
         self.capture('stats')
         self.write(self.author, 'README.md', 'Concurrent source change\n')
@@ -120,7 +137,7 @@ class SnapshotPublishTests(unittest.TestCase):
         for kind, filename in [('scout', 'data/scout/2026-09-30.json'), ('stats', 'data/stats.json')]:
             with self.subTest(kind=kind):
                 self.artifact = self.root / ('capture-' + kind)
-                self.write(self.job, filename, '{"capture":"ours"}\n')
+                self.write(self.job, filename, snapshot(kind))
                 self.capture(kind)
                 self.write(self.author, filename, '{"capture":"remote"}\n')
                 self.commit(self.author, 'conflicting ' + kind)
@@ -129,11 +146,11 @@ class SnapshotPublishTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertIn('changed independently', result.stderr)
                 self.assertEqual(self.remote(filename), '{"capture":"remote"}\n')
-                self.assertEqual((self.artifact / filename).read_text(), '{"capture":"ours"}\n')
+                self.assertEqual((self.artifact / filename).read_text(), snapshot(kind))
 
     def test_three_failed_pushes_leave_original_capture_for_recovery(self):
         filename = 'data/scout/2026-09-30.json'
-        self.write(self.job, filename, '{"date":"2026-09-30"}\n')
+        self.write(self.job, filename, snapshot('scout'))
         self.capture('scout')
         count = self.rejection_hook(3)
         result = self.helper('--publish', str(self.artifact), check=False)
@@ -146,7 +163,7 @@ class SnapshotPublishTests(unittest.TestCase):
 
     def test_identical_remote_capture_succeeds_without_replacement(self):
         filename = 'data/scout/2026-09-30.json'
-        captured = '{"date":"2026-09-30"}\n'
+        captured = snapshot('scout')
         self.write(self.job, filename, captured)
         self.capture('scout')
         self.write(self.author, filename, captured)
@@ -158,17 +175,66 @@ class SnapshotPublishTests(unittest.TestCase):
                          ['2026-09-29', '2026-09-30'])
         self.assertIn('already published', self.helper('--publish', str(self.artifact)).stdout)
 
-    def test_existing_capture_cannot_be_overwritten_and_invalid_json_is_retained(self):
+    def test_existing_capture_cannot_be_overwritten(self):
         filename = 'data/scout/2026-09-30.json'
-        self.write(self.job, filename, '{"interrupted":')
+        self.write(self.job, filename, snapshot('scout'))
         self.capture('scout')
-        self.assertEqual((self.artifact / filename).read_text(), '{"interrupted":')
-        self.assertEqual(self.helper('--publish', str(self.artifact), check=False).returncode, 1)
         self.write(self.job, filename, '{}\n')
         result = self.helper('--capture', 'scout', '--artifact-dir', str(self.artifact), check=False)
         self.assertEqual(result.returncode, 1)
         self.assertIn('Refusing to overwrite', result.stderr)
-        self.assertEqual((self.artifact / filename).read_text(), '{"interrupted":')
+        self.assertEqual((self.artifact / filename).read_text(), snapshot('scout'))
+
+    def test_private_data_rejected_before_any_artifact_write(self):
+        self.write(self.job, 'data/scout/2026-09-30.json', snapshot('scout'))
+        pool = SCOUT['pools'][0]
+        address = '0x' + 'd' * 40
+        for kind, filename, cases in [
+            ('scout', 'data/scout/2026-10-01.json', [
+                dict(SCOUT, settlement=None), dict(SCOUT, payer=address),
+                dict(SCOUT, pools=[dict(pool, safety=dict(pool['safety'], requestId='private'))]),
+                dict(SCOUT, pools=[dict(pool, name=address)]),
+            ]),
+            ('stats', 'data/stats.json', [
+                dict(STATS, payTo=address), dict(STATS, payers={address: {}}),
+                dict(STATS, payers={'a' * 64: {}}), dict(STATS, block=1),
+                dict(STATS, schemaVersion=1), dict(STATS, at=address),
+                dict(STATS, externalRevenueUsdc={'payer': address}),
+                {k: v for k, v in STATS.items() if k != 'externalPayers'},
+            ]),
+        ]:
+            for case in cases:
+                with self.subTest(kind=kind, case=cases.index(case)):
+                    self.write(self.job, filename, json.dumps(case))
+                    result = self.helper('--capture', kind, '--artifact-dir', str(self.artifact), check=False)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stderr.strip(), 'Unsafe snapshot schema')
+                    self.assertFalse(self.artifact.exists())
+
+    def test_invalid_and_duplicate_json_fail_without_echoing_input(self):
+        for raw in ['{"private": broken', '{"\\u0061t":"private",' + snapshot('stats')[1:]]:
+            self.write(self.job, 'data/stats.json', raw)
+            result = self.helper('--capture', 'stats', '--artifact-dir', str(self.artifact), check=False)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stderr.strip(), 'Invalid snapshot JSON')
+            self.assertFalse(self.artifact.exists())
+
+    def test_publish_revalidates_even_with_matching_digest(self):
+        for kind, filename, unsafe in [
+            ('scout', 'data/scout/2026-09-30.json', dict(SCOUT, settlement='private')),
+            ('stats', 'data/stats.json', dict(STATS, payers={})),
+        ]:
+            with self.subTest(kind=kind):
+                self.artifact = self.root / ('capture-' + kind)
+                self.write(self.job, filename, snapshot(kind))
+                manifest = self.capture(kind)
+                payload = json.dumps(unsafe).encode()
+                (self.artifact / filename).write_bytes(payload)
+                manifest['files'][0]['sha256'] = hashlib.sha256(payload).hexdigest()
+                self.write(self.artifact, 'capture.json', json.dumps(manifest))
+                result = self.helper('--publish', str(self.artifact), check=False)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stderr.strip(), 'Unsafe snapshot schema')
 
 
 if __name__ == '__main__':

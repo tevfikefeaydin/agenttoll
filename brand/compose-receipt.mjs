@@ -1,4 +1,5 @@
-// "First toll collected" card: real E2E test output styled as a terminal window.
+// "First toll collected" card: illustrative output styled as a terminal window.
+import { mkdir } from "node:fs/promises";
 import sharp from "sharp";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +32,7 @@ const svg = `
     <circle cx="256" cy="330" r="34" fill="#0043E6"/>
     <circle cx="256" cy="330" r="14" fill="#fff"/>
   </g>
-  <text x="152" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" fill="#E8EDF7">First toll collected</text>
+  <text x="152" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" fill="#E8EDF7">Example payment receipt</text>
   <text x="1120" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#8A97AF" text-anchor="end">agenttoll · x402 · base</text>
 
   <!-- terminal window -->
@@ -55,5 +56,6 @@ const svg = `
   <text x="600" y="632" font-family="Segoe UI, Arial, sans-serif" font-size="26" fill="#8A97AF" text-anchor="middle">One request. One micropayment. One response.</text>
 </svg>`;
 
+await mkdir(out, { recursive: true });
 await sharp(Buffer.from(svg)).png().toFile(join(out, "receipt-first-toll-1200x675.png"));
 console.log("ok receipt-first-toll-1200x675.png");

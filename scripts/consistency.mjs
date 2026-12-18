@@ -1,5 +1,11 @@
 // Assert identity, prices and parameter mappings, not only endpoint counts.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { validateSnapshot } from "./publish-snapshot.mjs";
+const scoutDir = new URL("../data/scout/", import.meta.url);
+for (const file of readdirSync(scoutDir)) {
+  if (file !== "index.json" && file.endsWith(".json")) validateSnapshot("scout", readFileSync(new URL(file, scoutDir)));
+}
+validateSnapshot("stats", readFileSync(new URL("../data/stats.json", import.meta.url)));
 import { ENDPOINTS } from "../src/endpoints.ts";
 import { DISCOVERY } from "../src/discovery.ts";
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");

@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,13 +24,14 @@ function runSnapshot(t: TestContext, initial: unknown, options: {
   failLogs?: boolean; fromBlock?: string; rangeLimit?: number; failBlock?: number;
 } = {}) {
   const root = process.cwd();
-  const directory = fs.mkdtempSync(path.join(root, "tests", ".stats-snapshot-"));
+  const directory = fs.mkdtempSync(path.join(tmpdir(), ".stats-snapshot-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const outputPath = path.join(directory, "data", "stats.json");
+  const outputPath = path.join(directory, "data", "checkpoint.json");
   const input = `${JSON.stringify(initial, null, 2)}\n`;
   fs.mkdirSync(path.dirname(outputPath));
   fs.writeFileSync(outputPath, input);
   const requestsPath = path.join(directory, "requests.json");
+  fs.writeFileSync(path.join(directory, "data", "operators.json"), "[]");
   const script = pathToFileURL(path.join(root, "scripts", "stats-snapshot.mjs")).href;
   const harness = `
     import fs from "node:fs";
@@ -69,8 +71,8 @@ function runSnapshot(t: TestContext, initial: unknown, options: {
     process.argv = [process.execPath, ${JSON.stringify(script)}, ...(options.fullRebuild ? ["--full-rebuild"] : [])];
     await import(${JSON.stringify(script)});
   `;
-  const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", harness], {
-    cwd: directory, env: { ...process.env, ADDRESS: payTo, STATS_FROM_BLOCK: options.fromBlock ?? "100" },
+  const child = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "--eval", harness], {
+    cwd: directory, env: { ...process.env, GITHUB_ACTIONS: "false", AGENTTOLL_STATS_DIR: path.dirname(outputPath), ADDRESS: payTo, STATS_FROM_BLOCK: options.fromBlock ?? "100" },
     encoding: "utf8", timeout: 15_000,
   });
   assert.ifError(child.error);
@@ -79,7 +81,7 @@ function runSnapshot(t: TestContext, initial: unknown, options: {
     status: child.status, stderr: child.stderr, stdout: child.stdout,
     input, content, snapshot: JSON.parse(content),
     requests: fs.existsSync(requestsPath) ? JSON.parse(fs.readFileSync(requestsPath, "utf8")) as { method: string; params: any[] }[] : [],
-    outputFiles: fs.readdirSync(path.dirname(outputPath)),
+    outputFiles: fs.readdirSync(path.dirname(outputPath)).filter(name => name !== "operators.json"),
   };
 }
 
@@ -95,7 +97,7 @@ test("daily snapshots extend a verified checkpoint without rereading counted blo
     fromBlock: "0x65", toBlock: "0x66", address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     topics: ["0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", null, `0x${payTo.slice(2).padStart(64, "0")}`],
   }]);
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });
 
 test("a legacy snapshot is rebuilt once automatically before it can be resumed", (t) => {
@@ -123,7 +125,7 @@ test("a chain change during a scan cannot publish a new checkpoint", (t) => {
   assert.notEqual(run.status, 0);
   assert.equal(run.content, run.input);
   assert.match(run.stderr, /changed|hash/i);
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });
 
 test("an explicit full rebuild replaces checkpoint totals from the configured start", (t) => {
@@ -153,7 +155,7 @@ test("a persistent log outage leaves the old snapshot intact after bounded retri
   assert.notEqual(run.status, 0);
   assert.equal(run.content, run.input);
   assert.equal(run.requests.filter(r => r.method === "eth_getLogs").length, 12); // 4 attempts, 2 providers.
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });
 
 test("a range-limited primary and forbidden fallback still produce a complete snapshot", (t) => {
@@ -161,14 +163,14 @@ test("a range-limited primary and forbidden fallback still produce a complete sn
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.snapshot.payers[payer], { calls: 2, usdcUnits: "2000" });
   assert.equal(run.snapshot.block, 102);
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });
 
 test("failure in a later split range never writes partially accumulated totals", (t) => {
   const run = runSnapshot(t, previous, { fullRebuild: true, rangeLimit: 1, failBlock: 102 });
   assert.notEqual(run.status, 0);
   assert.equal(run.content, run.input);
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });
 
 test("a provider rejecting even one block fails with bounded retries and preserves the baseline", (t) => {
@@ -176,5 +178,5 @@ test("a provider rejecting even one block fails with bounded retries and preserv
   assert.notEqual(run.status, 0);
   assert.equal(run.content, run.input);
   assert.ok(run.requests.filter(r => r.method === "eth_getLogs").length <= 24);
-  assert.deepEqual(run.outputFiles, ["stats.json"]);
+  assert.deepEqual(run.outputFiles, ["checkpoint.json"]);
 });

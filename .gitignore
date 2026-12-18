@@ -45,3 +45,7 @@ tests/.stats-snapshot-*/
 *gitleaks-report*.json
 secret-scan.json
 tracking-state.json
+
+# Private stats state
+checkpoint.json
+operators.json

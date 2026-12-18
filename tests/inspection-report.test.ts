@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { summarizeInspectionLogs } from '../src/inspection-report.js';
 
-const operator = '0xffffffffffffffffffffffffffffffffffff0048';
+const operator = '0x' + 'ed'.repeat(20);
 const externalA = '0x' + 'aa'.repeat(20);
 const externalB = '0x' + 'bb'.repeat(20);
 const externalC = '0x' + 'cc'.repeat(20);
@@ -96,7 +96,7 @@ test('inspection report counts bounded browser usage and exact confirmed USDC wi
     'not json',
   ];
 
-  const report = summarizeInspectionLogs(lines.join('\n'));
+  const report = summarizeInspectionLogs(lines.join('\n'), [operator]);
 
   assert.deepEqual(report.window, {
     firstRequestAt: '2026-09-14T10:00:00.000Z',
