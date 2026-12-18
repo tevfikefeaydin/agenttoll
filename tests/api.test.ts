@@ -76,6 +76,16 @@ test('API integration: payment headers, discovery network, errors and normalized
   await t.test('agent card uses the actual configured payment network', async () => {
     const body = await (await nativeFetch(base + '/.well-known/agent-card.json')).json();
     assert.equal(body.interfaces.http.payment.network, 'eip155:84532');
+    const { name, version } = JSON.parse((await import('node:fs')).readFileSync('mcp/package.json', 'utf8'));
+    const mcp = body.interfaces.mcp;
+    assert.equal(name, '@tevfikefenew/agenttoll-mcp');
+    assert.equal(mcp.package, name);
+    assert.equal(mcp.install, `npx -y ${name}@${version}`);
+    assert.equal(mcp.registryUrl, `https://www.npmjs.com/package/${name}`);
+    assert.equal(mcp.officialRegistryUrl, `https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/${version}`);
+    assert.equal((await (await nativeFetch(base + '/.well-known/x402')).json()).mcp, mcp.registryUrl);
+    assert.deepEqual((await (await nativeFetch(base + '/api/catalog')).json()).mcp, mcp);
+    assert.deepEqual((await (await nativeFetch(base + '/openapi.json')).json()).info['x-mcp'], mcp);
     assert.ok(body.skillIndex.endsWith('/.well-known/agent-skills/index.json'));
   });
   await t.test('skill discovery serves a verified public document without payment', async () => {

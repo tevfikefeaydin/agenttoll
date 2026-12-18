@@ -222,7 +222,7 @@ The [CrewAI Python example](examples/PYTHON.md) uses a separate bounded client w
 
 ## MCP
 
-This checkout targets MCP 0.14.1. Check availability with `npm view @tevfikefenew/agenttoll-mcp@0.14.1 version` before using the pinned example. If unpublished, use the unsigned HTTP guides above or build the reviewed source locally. Start without AGENT_PRIVATE_KEY for quote-only mode:
+Use `@tevfikefenew/agenttoll-mcp@0.14.1` for AgentToll MCP. Start without AGENT_PRIVATE_KEY for quote-only mode:
 
 ```json
 {
@@ -239,7 +239,7 @@ The free tools are get_payment_budget and get_payment_quote. Paid tools are get_
 
 Add AGENT_PRIVATE_KEY to enable payments, and AGENTTOLL_BUDGET_USDC to choose a session limit. MCP defaults to the hosted mainnet origin and requires AGENTTOLL_RECIPIENT for a custom origin. get_payment_quote accepts registered endpoint paths, never arbitrary URLs. Tool cancellation propagates to payment HTTP requests. See [mcp/README.md](mcp/README.md) for all prices and configuration.
 
-To switch from the unscoped `agenttoll-mcp` package, change the package argument to `@tevfikefenew/agenttoll-mcp@0.14.1` and restart the MCP process. Version 0.14.1 keeps the tools from 0.14.0 and updates dependencies, which clears the zod advisory `npm audit` reports for 0.14.0. Versions through 0.13.0 do not provide the free quote/budget tools or the documented cumulative budget, trusted-recipient and cancellation controls. A process already running old code does not update itself.
+If you use the unscoped `agenttoll-mcp` package or an older version, replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.1` and restart the MCP process.
 
 The HTTP service uses **x402 v2**. Send the signed retry as `PAYMENT-SIGNATURE`, not legacy `X-PAYMENT`; read the quote from `PAYMENT-REQUIRED` and receipt from `PAYMENT-RESPONSE`. Use a v2 client rather than merely renaming a v1 payload's header. A rejected legacy request receives explicit migration guidance. Keep address-watch cursors opaque and pass them unchanged; only the initial `since` value may be an ISO timestamp.
 

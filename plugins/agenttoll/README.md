@@ -4,4 +4,4 @@ Compare [Base Scout](https://agenttoll.app/base-scout.html) and [Watch Radar](ht
 
 Run `/plugin marketplace add tevfikefeaydin/agenttoll` and then `/plugin install agenttoll@agenttoll-tools`.
 
-Ask “Get a free unsigned quote for three new Base pools above $25,000 in liquidity. Do not pay.” The skill can use public HTTP quotes without MCP. Paid reports require a separately configured [AgentToll MCP server](https://agenttoll.app/#mcp) and spending authorization. Pool coverage is partial.
+Ask “Get a free unsigned quote for three new Base pools above $25,000 in liquidity. Do not pay.” The skill can use public HTTP quotes without MCP. Paid reports require a separately configured [AgentToll MCP server](https://agenttoll.app/#mcp) and spending authorization. Configure the server separately with `npx -y @tevfikefenew/agenttoll-mcp@0.14.1`. Pool coverage is partial.

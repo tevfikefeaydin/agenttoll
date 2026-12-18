@@ -395,7 +395,7 @@ button,input,select,textarea,a,summary{touch-action:manipulation}
   <div class="wrap">
     <h2>Connect your agent to the same data.</h2>
     <p class="sub">Use HTTP or MCP to request onchain data. Start with a free price quote; enable payments only when you are ready. This demo quotes fresh-pool data, a separate API product.</p>
-    <div class="developer-links"><a href="/base-scout.html">Screen new pools with Base Scout</a><a href="/watch-radar.html">Monitor pools with Watch Radar</a><a href="/openapi.json">OpenAPI reference</a><a href="#mcp">MCP setup</a><a href="https://github.com/tevfikefeaydin/agenttoll">Source on GitHub</a></div>
+    <div class="developer-links"><a href="/base-scout.html">Screen new pools with Base Scout</a><a href="/watch-radar.html">Monitor pools with Watch Radar</a><a href="/openapi.json">OpenAPI reference</a><a href="#mcp">AgentToll MCP setup</a><a href="https://github.com/tevfikefeaydin/agenttoll">Source on GitHub</a></div>
     <div class="demo">
       <div class="demo-head">
         <span class="demo-title">Live demo · <code>GET /api/base/fresh</code></span>
@@ -546,12 +546,12 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
 
 <section class="band" id="mcp">
   <div class="wrap">
-    <h2>Connect your agent to Base pools</h2>
+    <h2>Connect your agent to Base pools with MCP</h2>
     <p class="sub">AgentToll ships an MCP server. Add it to Claude Desktop or Claude Code
       and use 21 data tools plus two free quote and budget tools. Start without a wallet;
       add a dedicated wallet and a finite session budget when you want to pay.</p>
     <div class="developer-links"><a href="/agenttoll-base-pools.md">Read the Base pool skill</a><a href="https://github.com/tevfikefeaydin/agenttoll#agent-integrations">Install in Claude Code or with skills</a><a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest">Official MCP Registry</a></div>
-    <p class="sub">Check the <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp?activeTab=versions">published versions</a> before using this source example. If the pinned release is unavailable, use the free HTTP quotes in the <a href="/base-scout.html">Scout</a> and <a href="/watch-radar.html">Radar</a> guides.</p>
+    <p class="sub">Install <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp/v/0.14.1"><code>@tevfikefenew/agenttoll-mcp@0.14.1</code></a> with the configuration below, then call <code>get_payment_quote</code> for a free quote.</p>
     <div class="two">
       <div >
 <pre>{
@@ -566,7 +566,7 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
       <div class="card">
 
         <h3>23 tools, start with a free quote</h3>
-        <p>Use <code>@tevfikefenew/agenttoll-mcp@0.14.1</code> or newer. If you used the unscoped package, replace its name in your MCP configuration with the full package spec above and restart your MCP client. Keep your existing budget and network settings.</p>
+        <p>If you used the unscoped package, replace it with the package name and version in the example and restart your MCP client. Keep your existing budget and network settings.</p>
         <p><code>get_price</code>, <code>get_base_gas</code>, <code>get_trending</code>,
           <code>get_base_token_price</code>, <code>get_base_address_info</code>,
           <code>get_fear_greed</code>, <code>get_base_trending_pools</code>,
@@ -580,7 +580,7 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
         <p style="margin-top:12px;">To enable payments, set <code>AGENT_PRIVATE_KEY</code> and
           <code>AGENTTOLL_BUDGET_USDC</code>. The budget applies to one running MCP instance;
           a restart does not cancel previously signed authorizations.</p>
-        <p style="margin-top:12px;"><a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp">@tevfikefenew/agenttoll-mcp on npm →</a></p>
+        <p style="margin-top:12px;"><a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp">AgentToll MCP on npm →</a></p>
       </div>
     </div>
   </div>

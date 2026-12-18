@@ -1,10 +1,10 @@
 # @tevfikefenew/agenttoll-mcp
 
-This is the scoped distribution of AgentToll MCP. To migrate from the unscoped package, change only the package argument in your MCP client and restart it. The command name and environment variables stay the same.
+Use `@tevfikefenew/agenttoll-mcp@0.14.1`. To migrate from the unscoped package, replace the package argument in your MCP client and restart it. The command name and environment variables stay the same.
 
 Version 0.14.1 exposes 21 paid AgentToll tools and two free payment-inspection tools. The hosted API uses real USDC on Base mainnet. Base data always comes from mainnet, even when a self-hosted instance accepts Base Sepolia payments.
 
-Upgrade to **0.14.0 or later** for quote-only startup, session budgets, registered price and recipient checks, and cancellation/timeout protection. The previously published 0.13.0 archive does not contain those protections, even though later source changes reused that version. Version 0.14.1 has the same tools as 0.14.0 and only updates dependencies (zod 4, current x402 client), which clears the zod advisory `npm audit` reports for 0.14.0. Restart your MCP client after updating its package reference.
+The server supports quote-only startup, session budgets, registered price and recipient checks, and cancellation and timeout protection.
 
 ## Base pool research
 
@@ -12,7 +12,7 @@ Use [Base Scout](https://agenttoll.app/base-scout.html) for risk signals or [Wat
 
 ## Start without a wallet
 
-Confirm the pinned version is published with `npm view @tevfikefenew/agenttoll-mcp@0.14.1 version` before installing. If unavailable, use the unsigned HTTP examples in the guides.
+Run `npx -y @tevfikefenew/agenttoll-mcp@0.14.1` without `AGENT_PRIVATE_KEY` for quote-only mode, or configure your MCP client as follows.
 
 ```json
 {

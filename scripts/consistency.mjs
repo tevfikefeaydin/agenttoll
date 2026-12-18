@@ -38,7 +38,7 @@ const pkg = JSON.parse(read("mcp/package.json"));
 const registry = JSON.parse(read("mcp/server.json"));
 if (pkg.name !== "@tevfikefenew/agenttoll-mcp" || !registry.packages.some(p => p.registryType === "npm" && p.identifier === pkg.name)) problems.push("Unexpected npm package identity");
 if (registry.version !== pkg.version || registry.packages.some(p => p.version !== pkg.version)) problems.push("MCP registry version differs from package metadata");
-for (const file of ["README.md", "public/llms.txt", "public/index.html", "mcp/README.md"]) {
+for (const file of ["README.md", "public/llms.txt", "public/index.html", "mcp/README.md", "public/base-scout.html", "public/watch-radar.html", "public/agenttoll-base-pools.md", "plugins/agenttoll/README.md"]) {
   if (!read(file).includes(`${pkg.name}@${pkg.version}`)) problems.push(`${file}: install example must pin the tested MCP version ${pkg.version}`);
 }
 const prices = ENDPOINTS.map(e => Number(e.price.slice(1)));

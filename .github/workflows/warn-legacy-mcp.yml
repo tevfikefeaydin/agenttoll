@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 10
     env:
       NPM_CONFIG_PREFER_ONLINE: 'true'
-      LEGACY_NOTICE: 'Upgrade to agenttoll-mcp@0.14.0 and restart your client. Version 0.13.0 does not enforce the documented session budget, trusted recipient, endpoint price and cancellation controls; 0.14.0 also supports keyless startup and 23 tools.'
+      LEGACY_NOTICE: 'Switch to @tevfikefenew/agenttoll-mcp@0.14.1 and restart your client. Version 0.13.0 does not enforce the documented session budget, trusted recipient, endpoint price and cancellation controls; 0.14.1 also supports keyless startup and 23 tools.'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -27,9 +27,9 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Independently verify the available replacement before adding a warning
         run: |
-          node scripts/mcp-package-wait.mjs --version 0.14.0
-          npm run smoke:mcp -- --registry-version 0.14.0 --artifact-dir "$RUNNER_TEMP/mcp-replacement"
-          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const expected=JSON.parse(fs.readFileSync('docs/remediation/2026-09-14/ci-mcp-artifact/verification.json')); const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/mcp-replacement/verification.json')); assert.equal(actual.version,'0.14.0'); assert.equal(actual.integrity,expected.integrity);"
+          node scripts/mcp-package-wait.mjs --version 0.14.1
+          npm run smoke:mcp -- --registry-version 0.14.1 --artifact-dir "$RUNNER_TEMP/mcp-replacement"
+          node --input-type=module -e "import fs from 'node:fs'; import assert from 'node:assert/strict'; const actual=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/mcp-replacement/verification.json')); assert.equal(actual.package,'@tevfikefenew/agenttoll-mcp'); assert.equal(actual.version,'0.14.1'); assert.equal(actual.integrity,'sha512-DR9ONuJpWTak4pduJjEsyV110XNr2xPXortMtpX1dEHf9r4UEK4L4exsOfMjt1aYrUEeavHWzQ/5JDknDXJifg==');"
       - name: Add the fixed warning to only the audited 0.13.0 version
         run: npm deprecate agenttoll-mcp@0.13.0 "$LEGACY_NOTICE" --registry=https://registry.npmjs.org
         env:

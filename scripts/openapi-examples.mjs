@@ -3,7 +3,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { ENDPOINTS } from "../src/endpoints.ts";
 const file = new URL("../public/openapi.json", import.meta.url);
 const current = readFileSync(file, "utf8");
+import { MCP_DISCOVERY } from "../src/mcp-discovery.ts";
 const spec = JSON.parse(current);
+spec.info["x-mcp"] = MCP_DISCOVERY;
 spec.components ??= {};
 spec.components.securitySchemes ??= {};
 spec.components.securitySchemes.X402Payment = {
