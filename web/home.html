@@ -43,7 +43,7 @@
   },
   "sameAs": [
     "https://github.com/tevfikefeaydin/agenttoll",
-    "https://www.npmjs.com/package/agenttoll-mcp"
+    "https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp"
   ]
 }
 </script>
@@ -289,14 +289,14 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
       and use 21 data tools plus two free quote and budget tools. Start without a wallet;
       add a dedicated wallet and a finite session budget when you want to pay.</p>
     <div class="developer-links"><a href="/agenttoll-base-pools.md">Read the Base pool skill</a><a href="https://github.com/tevfikefeaydin/agenttoll#agent-integrations">Install in Claude Code or with skills</a><a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest">Official MCP Registry</a></div>
-    <p class="sub">Check the <a href="https://www.npmjs.com/package/agenttoll-mcp?activeTab=versions">published versions</a> before using this source example. If the pinned release is unavailable, use the free HTTP quotes in the <a href="/base-scout.html">Scout</a> and <a href="/watch-radar.html">Radar</a> guides.</p>
+    <p class="sub">Check the <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp?activeTab=versions">published versions</a> before using this source example. If the pinned release is unavailable, use the free HTTP quotes in the <a href="/base-scout.html">Scout</a> and <a href="/watch-radar.html">Radar</a> guides.</p>
     <div class="two">
       <div >
 <pre>{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"agenttoll"</span>: {
       <span class="s">"command"</span>: <span class="s">"npx"</span>,
-      <span class="s">"args"</span>: [<span class="s">"-y"</span>, <span class="s">"agenttoll-mcp@0.14.1"</span>]
+      <span class="s">"args"</span>: [<span class="s">"-y"</span>, <span class="s">"@tevfikefenew/agenttoll-mcp@0.14.1"</span>]
     }
   }
 }</pre>
@@ -304,9 +304,7 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
       <div class="card">
 
         <h3>23 tools, start with a free quote</h3>
-        <p>Use <code>agenttoll-mcp@0.14.1</code> or newer. If you installed 0.13.0 or
-          earlier, update your MCP configuration and restart it to receive the free
-          tools and payment budget controls.</p>
+        <p>Use <code>@tevfikefenew/agenttoll-mcp@0.14.1</code> or newer. If you used the unscoped package, replace its name in your MCP configuration with the full package spec above and restart your MCP client. Keep your existing budget and network settings.</p>
         <p><code>get_price</code>, <code>get_base_gas</code>, <code>get_trending</code>,
           <code>get_base_token_price</code>, <code>get_base_address_info</code>,
           <code>get_fear_greed</code>, <code>get_base_trending_pools</code>,
@@ -320,7 +318,7 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
         <p style="margin-top:12px;">To enable payments, set <code>AGENT_PRIVATE_KEY</code> and
           <code>AGENTTOLL_BUDGET_USDC</code>. The budget applies to one running MCP instance;
           a restart does not cancel previously signed authorizations.</p>
-        <p style="margin-top:12px;"><a href="https://www.npmjs.com/package/agenttoll-mcp">agenttoll-mcp on npm →</a></p>
+        <p style="margin-top:12px;"><a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp">@tevfikefenew/agenttoll-mcp on npm →</a></p>
       </div>
     </div>
   </div>

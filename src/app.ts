@@ -476,7 +476,7 @@ app.get("/api/catalog", (_req, res) => res.json({ service: "agenttoll",
   network: NETWORK, dataNetwork: config.dataNetwork, payment: "x402", endpoints: CATALOG_ENDPOINTS }));
 app.get("/.well-known/x402", (_req, res) => res.json({ x402Version: 2, name: "agenttoll",
   network: NETWORK, dataNetwork: config.dataNetwork, payTo: PAY_TO,
-  openapi: `${PUBLIC_BASE}/openapi.json`, llms: `${PUBLIC_BASE}/llms.txt`, mcp: "https://www.npmjs.com/package/agenttoll-mcp",
+  openapi: `${PUBLIC_BASE}/openapi.json`, llms: `${PUBLIC_BASE}/llms.txt`, mcp: "https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp",
   resources: ENDPOINTS.filter(e => !pausedEndpoints.has(e.path)).map(e => ({ resource: `${PUBLIC_BASE}${e.path}`, price: e.price, description: e.description })) }));
 app.get("/.well-known/agent-skills/index.json", (_req, res) =>
   res.sendFile("agent-skills.json", { root: path.join(__dirname, "..", "public") }));
@@ -487,7 +487,7 @@ app.get("/.well-known/agent-card.json", (_req, res) => res.json({ name: "AgentTo
   interfaces: {
     http: { type: "rest", baseUrl: PUBLIC_BASE, payment: { protocol: "x402", version: 2, network: CHAIN, asset: "USDC" },
       openapi: `${PUBLIC_BASE}/openapi.json`, discovery: `${PUBLIC_BASE}/.well-known/x402` },
-    mcp: { type: "stdio", package: "agenttoll-mcp", install: "npx agenttoll-mcp", registryUrl: "https://www.npmjs.com/package/agenttoll-mcp" },
+    mcp: { type: "stdio", package: "@tevfikefenew/agenttoll-mcp", install: "npx -y @tevfikefenew/agenttoll-mcp@0.14.1", registryUrl: "https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp" },
   },
   skillIndex: `${PUBLIC_BASE}/.well-known/agent-skills/index.json`,
   skills: CATALOG_ENDPOINTS.filter(e => !pausedEndpoints.has(e.path)).map(e => ({ id: e.path, name: e.description.split(":")[0].slice(0, 60), description: e.description, price: e.price, url: `${PUBLIC_BASE}${e.path}` })),

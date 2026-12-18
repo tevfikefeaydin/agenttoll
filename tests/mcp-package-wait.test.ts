@@ -3,8 +3,8 @@ import { test } from "node:test";
 const { waitForNpmVersion } = await import(new URL("../scripts/mcp-package-wait.mjs", import.meta.url).href);
 const version = "0.14.0";
 const integrity = "sha512-" + "A".repeat(86) + "==";
-const exact = { name: "agenttoll-mcp", version, dist: { integrity } };
-const packument = { name: "agenttoll-mcp", versions: { [version]: exact } };
+const exact = { name: "@tevfikefenew/agenttoll-mcp", version, dist: { integrity } };
+const packument = { name: "@tevfikefenew/agenttoll-mcp", versions: { [version]: exact } };
 
 test("npm visibility waits for exact version and lagging packument without any writes", async () => {
   let calls = 0;
@@ -13,6 +13,7 @@ test("npm visibility waits for exact version and lagging packument without any w
     now: () => clock,
     sleep: async (ms: number) => { clock += ms; },
     fetchImpl: async (url: string, init: RequestInit) => {
+      assert.ok(url.startsWith("https://registry.npmjs.org/@tevfikefenew%2fagenttoll-mcp"));
       assert.equal(init.method, "GET");
       assert.equal(init.redirect, "error");
       assert.equal(new Headers(init.headers).has("authorization"), false);
@@ -22,7 +23,7 @@ test("npm visibility waits for exact version and lagging packument without any w
       if (calls === 1) return new Response(null, { status: 404 });
       if (url.endsWith(`/${version}`)) return Response.json(exact);
       assert.equal(new Headers(init.headers).get("accept"), "application/vnd.npm.install-v1+json");
-      return Response.json(calls === 3 ? { name: "agenttoll-mcp", versions: {} } : packument);
+      return Response.json(calls === 3 ? { name: "@tevfikefenew/agenttoll-mcp", versions: {} } : packument);
     },
   });
   assert.equal(calls, 5);
@@ -92,7 +93,7 @@ test("npm visibility rejects changed artifact integrity immediately", async () =
 test("npm visibility rejects disagreement between exact and packument metadata", async () => {
   let calls = 0;
   await assert.rejects(waitForNpmVersion({ version }, {
-    fetchImpl: async () => Response.json(++calls === 1 ? exact : { name: "agenttoll-mcp", versions: {
+    fetchImpl: async () => Response.json(++calls === 1 ? exact : { name: "@tevfikefenew/agenttoll-mcp", versions: {
       [version]: { ...exact, dist: { integrity: "sha512-" + "B".repeat(86) + "==" } },
     } }),
   }), /integrity mismatch/);
@@ -102,7 +103,7 @@ test("npm visibility rejects disagreement between exact and packument metadata",
 test("npm visibility treats malformed metadata as corruption, not propagation delay", async () => {
   let calls = 0;
   await assert.rejects(waitForNpmVersion({ version }, {
-    fetchImpl: async () => { calls++; return Response.json({ name: "agenttoll-mcp", version }); },
+    fetchImpl: async () => { calls++; return Response.json({ name: "@tevfikefenew/agenttoll-mcp", version }); },
   }), /Invalid npm/);
   assert.equal(calls, 1);
 });

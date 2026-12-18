@@ -2,7 +2,7 @@
 
 # Push a new matching mcp-v<version> tag. Publish exactly the tarball that passed
 # a fresh consumer install, then check the public registry bytes and behavior.
-# Retains the existing NPM automation-token authentication.
+# npm trusted publishing is restricted to this workflow.
 on:
   push:
     tags: ["mcp-v*"]
@@ -18,16 +18,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
-          registry-url: "https://registry.npmjs.org"
+          node-version: 24
+      - name: Use an OIDC-capable npm CLI
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npm ci --prefix mcp
       - name: Check release tag and generated package metadata
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          node -e "const p=require('./mcp/package.json'); if(process.env.RELEASE_TAG !== 'mcp-v'+p.version) throw new Error('Tag and package version differ')"
-          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('mcp/package.json')); const r=await fetch('https://registry.npmjs.org/agenttoll-mcp/'+encodeURIComponent(p.version)); if(r.status!==404) throw new Error('Version must be unpublished; registry status '+r.status)"
+          node -e "const p=require('./mcp/package.json'); if(p.name !== '@tevfikefenew/agenttoll-mcp' || process.env.RELEASE_TAG !== 'mcp-v'+p.version) throw new Error('Tag and package version differ')"
+          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('mcp/package.json')); const r=await fetch('https://registry.npmjs.org/@tevfikefenew%2fagenttoll-mcp/'+encodeURIComponent(p.version)); if(r.status!==404) throw new Error('Version must be unpublished; registry status '+r.status)"
           npm run check:generated
       - run: npm test
       - run: npm run typecheck
@@ -40,17 +41,12 @@ jobs:
           name: mcp-release-${{ github.ref_name }}
           path: ${{ runner.temp }}/mcp-release
           if-no-files-found: error
-      - name: Verify npm auth
-        run: npm whoami
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM }}
       - name: Publish the verified immutable tarball
         run: |
           npm run smoke:mcp -- --verify-artifact "$RUNNER_TEMP/mcp-release"
-          npm publish "$RUNNER_TEMP/mcp-release/agenttoll-mcp.tgz" --ignore-scripts --access public --provenance
+          npm publish "$RUNNER_TEMP/mcp-release/agenttoll-mcp.tgz" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org/
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM }}
       - name: Verify public registry integrity and actual consumer behavior
         run: |
           VERSION=$(node -p "require('./mcp/package.json').version")

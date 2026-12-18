@@ -16,8 +16,9 @@ export async function verifyConsumer(sandbox, version) {
   const { Client } = await import(resolve('@modelcontextprotocol/sdk/client/index.js'));
   const { StdioClientTransport } = await import(resolve('@modelcontextprotocol/sdk/client/stdio.js'));
   const { generatePrivateKey } = await import(resolve('viem/accounts'));
-  const installedRoot = path.join(sandbox, 'node_modules', 'agenttoll-mcp');
+  const installedRoot = path.join(sandbox, 'node_modules', '@tevfikefenew', 'agenttoll-mcp');
   const pkg = JSON.parse(readFileSync(path.join(installedRoot, 'package.json'), 'utf8'));
+  assert.equal(pkg.name, '@tevfikefenew/agenttoll-mcp');
   assert.equal(pkg.version, version);
   const bin = realpathSync(path.join(installedRoot, pkg.bin['agenttoll-mcp']));
   assert.ok(bin.startsWith(realpathSync(installedRoot) + path.sep));

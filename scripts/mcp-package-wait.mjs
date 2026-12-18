@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const PACKAGE = 'agenttoll-mcp';
+const PACKAGE = '@tevfikefenew/agenttoll-mcp';
 const integrityPattern = /^sha512-[A-Za-z0-9+/]{86}==$/;
 const requireValue = (value, message) => { if (!value) throw new Error(message); };
 
@@ -39,11 +39,11 @@ export async function waitForNpmVersion({ version, expectedIntegrity, budgetMs =
     return entry.dist.integrity;
   };
   for (let attempts = 1; ; attempts++) {
-    const exact = await get(`https://registry.npmjs.org/${PACKAGE}/${version}`, 'application/json');
+    const exact = await get(`https://registry.npmjs.org/${PACKAGE.replace('/', '%2f')}/${version}`, 'application/json');
     if (exact !== undefined) {
       const integrity = checkedIntegrity(exact);
       // npm pack resolves through this abbreviated packument, which can lag the exact endpoint.
-      const packument = await get(`https://registry.npmjs.org/${PACKAGE}`, 'application/vnd.npm.install-v1+json');
+      const packument = await get(`https://registry.npmjs.org/${PACKAGE.replace('/', '%2f')}`, 'application/vnd.npm.install-v1+json');
       if (packument !== undefined) {
         requireValue(packument?.name === PACKAGE && packument.versions && typeof packument.versions === 'object' && !Array.isArray(packument.versions), 'Invalid npm packument');
         if (Object.hasOwn(packument.versions, version)) {

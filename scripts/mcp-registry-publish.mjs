@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 const REGISTRY = 'https://registry.modelcontextprotocol.io';
 const REPOSITORY = 'tevfikefeaydin/agenttoll';
 const NAME = 'io.github.tevfikefeaydin/agenttoll';
-const PACKAGE = 'agenttoll-mcp';
+const PACKAGE = '@tevfikefenew/agenttoll-mcp';
 const MODES = ['keyless', 'zero-budget', 'recipient', 'overcharge', 'timeout', 'cancellation', 'normal'];
 const requireValue = (condition, message) => { if (!condition) throw new Error(message); };
 const repositoryMatches = repository => typeof repository?.url === 'string' &&
@@ -68,7 +68,7 @@ export async function publishRegistry(context, fetchImpl = fetch, sleep = ms => 
     try { return await response.json(); }
     catch { throw new Error(`${stage} returned invalid JSON`); }
   };
-  const npm = await request('Public npm metadata', `https://registry.npmjs.org/${PACKAGE}/${encodeURIComponent(pkg.version)}`);
+  const npm = await request('Public npm metadata', `https://registry.npmjs.org/${PACKAGE.replace('/', '%2f')}/${encodeURIComponent(pkg.version)}`);
   requireValue(npm.name === PACKAGE && npm.version === pkg.version && npm.mcpName === NAME &&
     repositoryMatches(npm.repository) && npm.dist?.integrity === verification.integrity, 'Public npm identity/repository/integrity mismatch');
   const existing = await request('Public registry lookup', exactUrl, {}, true);

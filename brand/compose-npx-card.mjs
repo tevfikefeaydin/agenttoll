@@ -39,7 +39,7 @@ const svg = `
   <circle cx="164" cy="160" r="7" fill="#28C840"/>
 
   <g font-family="Consolas, monospace" font-size="24">
-    <text x="116" y="218" fill="#8A97AF">$ claude mcp add agenttoll -- npx -y agenttoll-mcp</text>
+    <text x="116" y="218" fill="#8A97AF">$ claude mcp add agenttoll -- npx -y @tevfikefenew/agenttoll-mcp</text>
     <text x="116" y="258" fill="#28C840">✓ connected — 10 tools loaded</text>
     <text x="116" y="318" fill="#E8EDF7">&gt; "What are the hottest new tokens on Base today?"</text>
     <text x="116" y="378" fill="#FEBC2E">⚙ get_new_token_radar() — paying $0.003 USDC via x402 ...</text>
@@ -48,7 +48,7 @@ const svg = `
     <text x="116" y="518" fill="#3D7BFF">UXOS/ETH · $30k liq  ·  KEYCAT/WETH · $84k liq  ·  ...</text>
   </g>
 
-  <text x="600" y="632" font-family="Segoe UI, Arial, sans-serif" font-size="26" fill="#8A97AF" text-anchor="middle">npx agenttoll-mcp  ·  no API keys  ·  from $0.001/call</text>
+  <text x="600" y="632" font-family="Segoe UI, Arial, sans-serif" font-size="26" fill="#8A97AF" text-anchor="middle">npx @tevfikefenew/agenttoll-mcp  ·  no API keys  ·  from $0.001/call</text>
 </svg>`;
 
 await sharp(Buffer.from(svg)).png().toFile(join(out, "npx-launch-1200x675.png"));

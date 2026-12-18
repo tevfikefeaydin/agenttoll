@@ -1,4 +1,6 @@
-# agenttoll-mcp
+# @tevfikefenew/agenttoll-mcp
+
+This is the scoped distribution of AgentToll MCP. To migrate from the unscoped package, change only the package argument in your MCP client and restart it. The command name and environment variables stay the same.
 
 Version 0.14.1 exposes 21 paid AgentToll tools and two free payment-inspection tools. The hosted API uses real USDC on Base mainnet. Base data always comes from mainnet, even when a self-hosted instance accepts Base Sepolia payments.
 
@@ -10,14 +12,14 @@ Use [Base Scout](https://agenttoll.app/base-scout.html) for risk signals or [Wat
 
 ## Start without a wallet
 
-Confirm the pinned version is published with `npm view agenttoll-mcp@0.14.1 version` before installing. If unavailable, use the unsigned HTTP examples in the guides.
+Confirm the pinned version is published with `npm view @tevfikefenew/agenttoll-mcp@0.14.1 version` before installing. If unavailable, use the unsigned HTTP examples in the guides.
 
 ```json
 {
   "mcpServers": {
     "agenttoll": {
       "command": "npx",
-      "args": ["-y", "agenttoll-mcp@0.14.1"]
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
     }
   }
 }

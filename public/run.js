@@ -82,7 +82,7 @@
     ["", "", 0],
     ["──────────────────────────────────────────────────────────────────", "l-rule", 0],
     ["  21 paid endpoints. $0.001 to $0.008 a call. USDC on Base, via x402.", "l-key", 0],
-    ["  Open source, MIT. MCP server on npm as agenttoll-mcp.", "", 0],
+    ["  Open source, MIT. MCP server on npm as @tevfikefenew/agenttoll-mcp.", "", 0],
     ["  https://agenttoll.app", "link", 0],
     ["──────────────────────────────────────────────────────────────────", "l-rule", 0]
   ];

@@ -213,7 +213,7 @@ await sleep(2600);
 line();
 rule();
 line(`  21 paid endpoints. $0.001 to $0.008 a call. USDC on ${chain.name}, via x402.`);
-line("  Open source, MIT. MCP server on npm as agenttoll-mcp.");
+line("  Open source, MIT. MCP server on npm as @tevfikefenew/agenttoll-mcp.");
 line(`  ${BASE}`);
 rule();
 line();

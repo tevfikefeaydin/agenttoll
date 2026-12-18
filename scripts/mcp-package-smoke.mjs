@@ -24,7 +24,7 @@ while (args.length) {
 const integrity = file => 'sha512-' + createHash('sha512').update(readFileSync(file)).digest('base64');
 function verifiedArtifact(directory) {
   const report = JSON.parse(readFileSync(path.join(directory, 'verification.json'), 'utf8'));
-  assert.equal(report.package, 'agenttoll-mcp');
+  assert.equal(report.package, '@tevfikefenew/agenttoll-mcp');
   assert.equal(report.filename, 'agenttoll-mcp.tgz');
   assert.equal(report.integrity, integrity(path.join(directory, report.filename)), 'Verified tarball changed');
   assert.equal(report.consumer.version, report.version);
@@ -34,7 +34,7 @@ function verifiedArtifact(directory) {
 }
 if (values['--verify-artifact']) {
   const report = verifiedArtifact(path.resolve(values['--verify-artifact']));
-  console.log(`Verified immutable agenttoll-mcp@${report.version}: ${report.integrity}`);
+  console.log(`Verified immutable @tevfikefenew/agenttoll-mcp@${report.version}: ${report.integrity}`);
 } else {
   assert.ok(!(values['--tarball'] && values['--registry-version']), 'Choose a local tarball or registry version');
   assert.ok(!values['--expected-artifact'] || values['--registry-version'], 'Expected artifact requires registry verification');
@@ -63,7 +63,7 @@ if (values['--verify-artifact']) {
     if (values['--tarball']) {
       tarball = path.resolve(values['--tarball']);
     } else {
-      const source = values['--registry-version'] ? `agenttoll-mcp@${version}` : '.';
+      const source = values['--registry-version'] ? `@tevfikefenew/agenttoll-mcp@${version}` : '.';
       [metadata] = JSON.parse(npm(['pack', source, '--json', '--ignore-scripts', '--prefer-online', '--registry=https://registry.npmjs.org', '--pack-destination', sandbox], values['--registry-version'] ? sandbox : path.join(root, 'mcp')));
       assert.equal(metadata.version, version);
       assert.equal(path.basename(metadata.filename), metadata.filename);
@@ -77,11 +77,11 @@ if (values['--verify-artifact']) {
     const testedIntegrity = integrity(tarball);
     if (expected) assert.equal(testedIntegrity, expected.integrity, 'Registry bytes differ from tested release artifact');
     writeFileSync(path.join(sandbox, 'package.json'), JSON.stringify({ name: 'agenttoll-consumer-verification', version: '1.0.0', private: true }));
-    console.log(`Installing actual agenttoll-mcp@${version} tarball with freshly resolved dependencies outside the repository...`);
+    console.log(`Installing actual @tevfikefenew/agenttoll-mcp@${version} tarball with freshly resolved dependencies outside the repository...`);
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=true', '--registry=https://registry.npmjs.org', tarball]);
     const consumer = await verifyConsumer(sandbox, version);
     assert.equal(integrity(tarball), testedIntegrity, 'Tarball changed while being tested');
-    const report = { package: 'agenttoll-mcp', version, filename: 'agenttoll-mcp.tgz', integrity: testedIntegrity,
+    const report = { package: '@tevfikefenew/agenttoll-mcp', version, filename: 'agenttoll-mcp.tgz', integrity: testedIntegrity,
       verifiedAt: new Date().toISOString(), source: values['--registry-version'] ? 'public-npm' : 'local-tarball',
       isolation: 'Fresh npm install in an OS temporary directory with no ancestor node_modules; runtime network blocked; unfunded ephemeral keys only.', consumer };
     if (values['--artifact-dir']) {

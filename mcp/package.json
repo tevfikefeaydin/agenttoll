@@ -1,5 +1,5 @@
 {
-  "name": "agenttoll-mcp",
+  "name": "@tevfikefenew/agenttoll-mcp",
   "version": "0.14.1",
   "mcpName": "io.github.tevfikefeaydin/agenttoll",
   "description": "AgentToll MCP for Base Scout token safety and Watch Radar pool monitoring. Free quotes, paid Base data via x402 and USDC.",

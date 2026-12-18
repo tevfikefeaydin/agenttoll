@@ -5,7 +5,7 @@
 <h1 align="center">AgentToll</h1>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/agenttoll-mcp"><img src="https://img.shields.io/npm/v/agenttoll-mcp?label=agenttoll-mcp&color=0052FF" alt="npm"></a>
+  <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp"><img src="https://img.shields.io/npm/v/@tevfikefenew/agenttoll-mcp?label=agenttoll-mcp&color=0052FF" alt="npm"></a>
   <img src="https://img.shields.io/badge/network-Base%20mainnet-0052FF" alt="Base mainnet">
   <img src="https://img.shields.io/badge/payments-x402-0052FF" alt="x402">
   <img src="https://img.shields.io/badge/license-MIT-8A97AF" alt="MIT">
@@ -13,7 +13,7 @@
 </p>
 
 
-[agenttoll.app](https://agenttoll.app) provides 21 paid data endpoints for agents, priced from $0.001 to $0.008 in USDC. The hosted service settles on Base mainnet. Onchain identity: agenttoll.base.eth. [Source](https://github.com/tevfikefeaydin/agenttoll) · [MCP package](https://www.npmjs.com/package/agenttoll-mcp).
+[agenttoll.app](https://agenttoll.app) provides 21 paid data endpoints for agents, priced from $0.001 to $0.008 in USDC. The hosted service settles on Base mainnet. Onchain identity: agenttoll.base.eth. [Source](https://github.com/tevfikefeaydin/agenttoll) · [MCP package](https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp).
 
 Fresh-pool discovery, token safety checks, sampled radar history, wallet activity and market data share one API. Base market and chain data always use mainnet; a self-hosted instance can accept payments on Base Sepolia without changing the data network.
 
@@ -222,14 +222,14 @@ The [CrewAI Python example](examples/PYTHON.md) uses a separate bounded client w
 
 ## MCP
 
-This checkout targets MCP 0.14.1. Check availability with `npm view agenttoll-mcp@0.14.1 version` before using the pinned example. If unpublished, use the unsigned HTTP guides above or build the reviewed source locally. Start without AGENT_PRIVATE_KEY for quote-only mode:
+This checkout targets MCP 0.14.1. Check availability with `npm view @tevfikefenew/agenttoll-mcp@0.14.1 version` before using the pinned example. If unpublished, use the unsigned HTTP guides above or build the reviewed source locally. Start without AGENT_PRIVATE_KEY for quote-only mode:
 
 ```json
 {
   "mcpServers": {
     "agenttoll": {
       "command": "npx",
-      "args": ["-y", "agenttoll-mcp@0.14.1"]
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
     }
   }
 }
@@ -239,7 +239,7 @@ The free tools are get_payment_budget and get_payment_quote. Paid tools are get_
 
 Add AGENT_PRIVATE_KEY to enable payments, and AGENTTOLL_BUDGET_USDC to choose a session limit. MCP defaults to the hosted mainnet origin and requires AGENTTOLL_RECIPIENT for a custom origin. get_payment_quote accepts registered endpoint paths, never arbitrary URLs. Tool cancellation propagates to payment HTTP requests. See [mcp/README.md](mcp/README.md) for all prices and configuration.
 
-Upgrade installations of 0.13.0 or earlier by changing the package argument to `agenttoll-mcp@0.14.1` and restarting the MCP process. Version 0.14.1 has the same tools as 0.14.0 and only updates dependencies, which clears the zod advisory `npm audit` reports for 0.14.0. Versions through 0.13.0 do not provide the free quote/budget tools or the documented cumulative budget, trusted-recipient and cancellation controls. A process already running old code does not update itself.
+To switch from the unscoped `agenttoll-mcp` package, change the package argument to `@tevfikefenew/agenttoll-mcp@0.14.1` and restart the MCP process. Version 0.14.1 keeps the tools from 0.14.0 and updates dependencies, which clears the zod advisory `npm audit` reports for 0.14.0. Versions through 0.13.0 do not provide the free quote/budget tools or the documented cumulative budget, trusted-recipient and cancellation controls. A process already running old code does not update itself.
 
 The HTTP service uses **x402 v2**. Send the signed retry as `PAYMENT-SIGNATURE`, not legacy `X-PAYMENT`; read the quote from `PAYMENT-REQUIRED` and receipt from `PAYMENT-RESPONSE`. Use a v2 client rather than merely renaming a v1 payload's header. A rejected legacy request receives explicit migration guidance. Keep address-watch cursors opaque and pass them unchanged; only the initial `since` value may be an ISO timestamp.
 

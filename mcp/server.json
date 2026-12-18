@@ -10,7 +10,7 @@
   "packages": [
     {
       "registryType": "npm",
-      "identifier": "agenttoll-mcp",
+      "identifier": "@tevfikefenew/agenttoll-mcp",
       "version": "0.14.1",
       "transport": {
         "type": "stdio"

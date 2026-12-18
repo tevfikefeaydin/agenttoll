@@ -18,7 +18,7 @@ test("release verification rejects a changed tarball and a mismatched release ta
   try {
     writeFileSync(tarball, "synthetic archive bytes");
     writeFileSync(path.join(directory, "verification.json"), JSON.stringify({
-      package: "agenttoll-mcp", version: "0.14.0", filename: "agenttoll-mcp.tgz",
+      package: "@tevfikefenew/agenttoll-mcp", version: "0.14.0", filename: "agenttoll-mcp.tgz",
       integrity: "sha512-" + createHash("sha512").update(readFileSync(tarball)).digest("base64"),
       consumer: { version: "0.14.0", cases: Array.from({ length: 7 }, (_, i) => ({ case: i })) },
     }));
