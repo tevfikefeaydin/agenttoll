@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-19",
+  "at": "2026-12-19T13:24:21.753Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 2,
+    "checked": 2,
+    "unchecked": 0,
+    "highRisk": 2,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "英伟达 / USDC 0.01%",
+      "pool": "0xd73cd6744bbae693dba3f9d0ad042bfd73713318",
+      "token": "0xb910b21064c33dc221564f969cc06861e4af661d",
+      "createdAt": "2026-12-19T07:24:56Z",
+      "priceUsd": 0.000101298426516183,
+      "volume24hUsd": 24691166.2420247,
+      "liquidityUsd": 10180988.138,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    },
+    {
+      "name": "O / USDC",
+      "pool": "0xfddc2b09d89893293f61c40feb8bca5ef63225a400d27676745d7502a644c00c",
+      "token": "0x182fa643e5f29d5eca75e7b9cf9336a3fe4620b2",
+      "createdAt": "2026-12-18T23:55:57Z",
+      "priceUsd": 0.64757680529411,
+      "volume24hUsd": 11163496.0555062,
+      "liquidityUsd": 295434.2162,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": []
+      }
+    }
+  ]
+}
