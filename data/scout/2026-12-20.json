@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-20",
+  "at": "2026-12-20T13:34:37.949Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Paper / USDC 0.01%",
+      "pool": "0x44273c66fdfbb7d0907fd2d8577ce00cd2084380",
+      "token": "0x0c4c30024d3fd11843000c450193e4c023b3e465",
+      "createdAt": "2026-12-20T02:54:04Z",
+      "priceUsd": 0.000105013736347381,
+      "volume24hUsd": 20656632.0536104,
+      "liquidityUsd": 10548190.2342,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes"
+        ]
+      }
+    }
+  ]
+}
