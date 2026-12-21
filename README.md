@@ -1,8 +1,14 @@
-<p align="center">
-  <img src="public/og.png" alt="AgentToll — pay-per-call APIs for AI agents" width="100%">
-</p>
-
 <h1 align="center">AgentToll</h1>
+
+<p align="center"><strong>Find new liquidity pools on Base, check token risks and track new listings.</strong></p>
+
+<p align="center">
+  <a href="https://agenttoll.app/base-scout.html">Base Scout</a> ·
+  <a href="https://agenttoll.app/watch-radar.html">Watch Radar</a> ·
+  <a href="#mcp">Install MCP</a> ·
+  <a href="https://agenttoll.app/inspect.html">Free example report</a> ·
+  <a href="https://agenttoll.app/openapi.json">OpenAPI</a>
+</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp"><img src="https://img.shields.io/npm/v/@tevfikefenew/agenttoll-mcp?label=agenttoll-mcp&color=0052FF" alt="npm"></a>
@@ -12,30 +18,118 @@
   <a href="https://x402-list.com/services/agenttoll?utm_source=badge&utm_medium=referral&utm_campaign=embed"><img src="https://x402-list.com/badge/agenttoll.svg" alt="Listed on x402-list" height="20"></a>
 </p>
 
-
-[agenttoll.app](https://agenttoll.app) provides 21 paid data endpoints for agents, priced from $0.001 to $0.008 in USDC. The hosted service settles on Base mainnet. Onchain identity: agenttoll.base.eth. [Source](https://github.com/tevfikefeaydin/agenttoll) · [MCP package](https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp).
-
-Fresh-pool discovery, token safety checks, sampled radar history, wallet activity and market data share one API. Base market and chain data always use mainnet; a self-hosted instance can accept payments on Base Sepolia without changing the data network.
-
-## Agent integrations
-
-[Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest) · [Base pool skill](https://agenttoll.app/agenttoll-base-pools.md) · [x402 listing](https://x402-list.com/services/agenttoll)
-
-Preview the skill with `npx skills add tevfikefeaydin/agenttoll --list`. Install with `npx skills add tevfikefeaydin/agenttoll --skill agenttoll-base-pools`.
-In Claude Code, run `/plugin marketplace add tevfikefeaydin/agenttoll` then `/plugin install agenttoll@agenttoll-tools`. The plugin contains instructions only. It does not install a wallet or the MCP server.
-
-Try asking “Compare the Base Scout and Watch Radar prices. Get unsigned quotes only.” The [skill index](https://agenttoll.app/.well-known/agent-skills/index.json) includes the content digest.
+[AgentToll](https://agenttoll.app) gives AI agents and developers access to Base mainnet data through **23 MCP tools** or **21 paid HTTP endpoints**. You can inspect examples and request price quotes without an account, API key or wallet. The hosted API charges **0.001–0.008 USDC per paid call** on Base via x402 v2.
 
 ## Choose a Base pool API
 
-- [Base Scout](https://agenttoll.app/base-scout.html) — screen up to four new pools by liquidity and token risk. Use `scout_new_tokens` ($0.008). Treat missing checks as unknown.
-- [Watch Radar](https://agenttoll.app/watch-radar.html) — monitor a partial ranked listing with `watch_new_tokens` ($0.003 per poll, including empty results). Save the returned cursor and pass it as `since`.
+| What do you want to know? | Use | MCP tool | USDC |
+| --- | --- | --- | ---: |
+| Which new pools meet my liquidity floor, and what risks were detected? | [Base Scout](#base-scout) | `scout_new_tokens` | 0.008 per call |
+| What appeared in the ranked sample since my last check? | [Watch Radar](#watch-radar) | `watch_new_tokens` | 0.003 per poll |
+| What do we know about a specific token contract? | [Token inspector](#inspect-a-token-in-the-browser) | `check_token_safety` | 0.003 per call |
 
-Both guides include a free unsigned HTTP 402 quote and a sample response. Scout selects its own pools and cannot take a Watch Radar cursor.
+**Start with a free example** in the [Scout guide](https://agenttoll.app/base-scout.html) or [Radar guide](https://agenttoll.app/watch-radar.html). For a live price, [request an unsigned quote](#try-the-http-api-without-a-wallet).
+
+## MCP
+
+[**@tevfikefenew/agenttoll-mcp** on npm](https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp) · [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest) · [All tools and settings](mcp/README.md#tools)
+
+Use Node.js 22 or newer. Start the stdio server from a terminal with `AGENT_PRIVATE_KEY` unset for quote-only use.
+
+```bash
+npx -y @tevfikefenew/agenttoll-mcp@0.14.1
+```
+
+For a client that uses `mcpServers`, add the `agenttoll` entry to your existing configuration and restart the client. The client launches the server for you.
+
+```json
+{
+  "mcpServers": {
+    "agenttoll": {
+      "command": "npx",
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
+    }
+  }
+}
+```
+
+### Compare prices without a wallet
+
+> Compare the price of screening three Base pools with at least $25,000 in liquidity against polling Watch Radar four times. Use only get_payment_quote. Do not sign or pay.
+
+The agent can call `get_payment_quote` with `{"path":"/api/base/scout?minLiquidity=25000&pools=3"}` and `{"path":"/api/watch/radar"}`. At the listed rates, one Scout call costs **0.008 USDC** and four Radar polls cost **0.012 USDC**. Comparing quotes costs nothing.
+
+- **Free tools** — `get_payment_quote` accepts registered paths and `get_payment_budget` shows remaining and reserved funds.
+- **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
+- **Upgrading** — If you used the old unscoped package, replace its package argument with `@tevfikefenew/agenttoll-mcp@0.14.1` and restart. The executable name and environment variables stay the same.
+
+## Try the HTTP API without a wallet
+
+Run these unsigned GET requests to print just the HTTP status. Both should return **402**. That means the server offered a price. No payment was sent.
+
+```bash
+curl -sS -o /dev/null -w 'Base Scout HTTP %{http_code}\n' \
+  'https://agenttoll.app/api/base/scout?minLiquidity=25000&pools=3'
+
+curl -sS -o /dev/null -w 'Watch Radar HTTP %{http_code}\n' \
+  'https://agenttoll.app/api/watch/radar'
+```
+
+Inspect `PAYMENT-REQUIRED` locally for the full quote. The [catalog](https://agenttoll.app/api/catalog) lists prices and availability. See the [payment flow](#payment-flow) before signing a request.
+
+### Base Scout
+
+Use `GET /api/base/scout?minLiquidity=25000&pools=3` to screen up to three pools with at least $25,000 in reported liquidity. The default is three pools above a $15,000 floor. You can request one to four pools.
+
+**Example response excerpt**
+
+```json
+{
+  "pools": [
+    { "safety": { "verdict": "caution", "unchecked": ["concentration"] } }
+  ]
+}
+```
+
+Here, holder concentration is unknown. Review `failed`, `warnings` and `unchecked` together. A null `safety` means no assessment was available. Even a clear verdict cannot guarantee safety.
+
+### Watch Radar
+
+1. Call `GET /api/watch/radar` without `since` for the first observation.
+2. Process the result, then save its ISO `cursor`. Pass that value as `since` on the next poll. URL-encode it when building a query string.
+3. Set a polling budget. **Every successful paid poll costs 0.003 USDC, including an empty result.**
+
+**Example response with no new matches**
+
+```json
+{
+  "count": 0,
+  "pools": [],
+  "cursor": "2026-08-05T13:01:33Z",
+  "partial": true
+}
+```
+
+This sample contains no matching new pools. The ranked listing can miss late-indexed pools and pools below the liquidity threshold. Scout selects its own pools. To investigate a particular Radar result, pass its token contract address to `check_token_safety`.
+
+## Agent integrations
+
+[Base pool skill](https://agenttoll.app/agenttoll-base-pools.md) · [Skill index and digest](https://agenttoll.app/.well-known/agent-skills/index.json) · [x402 listing](https://x402-list.com/services/agenttoll)
+
+Preview the available skills, then install the Base pool research instructions.
+
+```bash
+npx skills add tevfikefeaydin/agenttoll --list
+npx skills add tevfikefeaydin/agenttoll --skill agenttoll-base-pools
+```
+
+In Claude Code, run `/plugin marketplace add tevfikefeaydin/agenttoll` followed by `/plugin install agenttoll@agenttoll-tools`. The plugin provides instructions only. Configure MCP and any paying wallet separately.
+
+**Reference** · [Endpoints and prices](#endpoints) · [Data coverage](#interpreting-the-data) · [Self-hosting](#run-your-own-server) · [Paying clients](#bounded-paying-clients) · [Development](#discovery-and-development)
 
 ## Inspect a token in the browser
 
-The browser flow at `/inspect.html` includes a free, dated report captured from real provider data. Paste a Base token contract address, check the price without connecting a wallet, then approve one USDC payment to receive the eight-check report. It uses the existing `/api/base/safety/:address` endpoint ($0.003), preserves missing evidence, and offers a settlement receipt and JSON download. A report can be cached for up to five minutes. Ambiguous signed failures require checking the wallet before another payment can be requested.
+The [token inspector](https://agenttoll.app/inspect.html) includes a free, dated report captured from real provider data. Paste a Base token contract address, check the price without connecting a wallet, then approve one USDC payment to receive the eight-check report. It uses the existing `/api/base/safety/:address` endpoint ($0.003), preserves missing evidence, and offers a settlement receipt and JSON download. A report can be cached for up to five minutes. Ambiguous signed failures require checking the wallet before another payment can be requested.
 
 `web/inspect.html` is the page template; `web/inspect.ts` controls quotes and payment, and `web/token-report.ts` presents the data. `npm run build:web` builds both browser bundles and embeds `public/token-example.json` into the generated page, so the example works without JavaScript. `npm run check:generated` checks that all three generated files agree with their sources. Refresh the example only with a newly recorded response and its capture time and provenance; do not relabel an old example as live.
 
@@ -43,7 +137,7 @@ Operational inspection metrics come from exported application logs; see [`ops:in
 
 ## Saved research, comparisons and wallet holdings
 
-`/research.html` keeps a browser-local watchlist and dated report history. Save a token address or the recorded example; completed inspections can also be saved from the inspector. Storage is limited to 50 watched tokens and 100 sanitized reports, with ten per token. No keys, signatures, payment receipts or paying wallet addresses enter that storage. It is specific to this browser; removing site data removes the history. Storage failures are shown and preserve previously stored data.
+[Saved research](https://agenttoll.app/research.html) keeps a browser-local watchlist and dated report history. Save a token address or the recorded example; completed inspections can also be saved from the inspector. Storage is limited to 50 watched tokens and 100 sanitized reports, with ten per token. No keys, signatures, payment receipts or paying wallet addresses enter that storage. It is specific to this browser; removing site data removes the history. Storage failures are shown and preserve previously stored data.
 
 The history view compares observations of the same token and provenance type, preserving missing evidence and warning when dates are unavailable or the same observation has conflicting contents. Repeated cached results are not presented as fresh checks. Examples and shared snapshots remain distinct from inspections.
 
@@ -57,13 +151,15 @@ Report actions copy a bounded URL-fragment snapshot or download a 1200×1200 PNG
 
 ## Payment flow
 
+If you are migrating from legacy `X-PAYMENT`, use an x402 v2 client to generate the signed payload. Renaming the header alone will fail.
+
 1. An unsigned request returns HTTP 402 with a base64 JSON quote in PAYMENT-REQUIRED. JSON responses also include the same complete quote in the body for clients and discovery crawlers that read `accepts` there.
 2. The client validates the endpoint ceiling, expected origin, network, USDC contract and recipient, then signs an EIP-3009 authorization within its budget.
 3. The retry carries PAYMENT-SIGNATURE. The facilitator verifies payment and settles after a successful handler response. PAYMENT-RESPONSE carries the settlement receipt.
 
 API consumers do not need an account or API key. Paying clients need a wallet key; operators may need facilitator/upstream credentials. An initial quote and its signed retry are separate HTTP requests.
 
-Handler failures before settlement are not billed. A lost response or timeout after signing/settlement may have an unknown outcome: inspect the receipt and wallet before retrying. The bounded client keeps ambiguous signed amounts reserved.
+Handler failures before settlement are not billed. A lost response or timeout after signing/settlement may have an unknown outcome. Inspect the receipt and wallet before retrying. The bounded client keeps ambiguous signed amounts reserved.
 
 ## Endpoints
 
@@ -133,6 +229,8 @@ Structured API errors include error, code, retryable, retryAfter and requestId. 
 The free /api/health endpoint reports liveness. /api/ready checks facilitator support and the Base RPC with a bounded probe, caches the result for 15 seconds, and returns 503 when not ready. Readiness is not a guarantee that every data provider is available.
 
 ## Run your own server
+
+Market and chain data come from Base mainnet even when a self-hosted server accepts payments on Base Sepolia.
 
 The hosted service runs on Hetzner with Docker/Caddy. Code pushed to `main` deploys automatically after GitHub CI succeeds and the candidate passes API and proxy checks. See the [automatic deployment runbook](deploy/hetzner/AUTODEPLOY.md) and [migration validation record](deploy/hetzner/VALIDATION.md).
 
@@ -220,29 +318,6 @@ These commands make paid requests using AGENT_PRIVATE_KEY. The LangChain tool fo
 
 The [CrewAI Python example](examples/PYTHON.md) uses a separate bounded client with pinned dependencies, a $0.003 token-safety ceiling, trusted origin/receiver/network checks and a shared finite budget. Its operation deadline also covers signing and response-body reads. See that guide for installation and handling ambiguous payment outcomes.
 
-## MCP
-
-Use `@tevfikefenew/agenttoll-mcp@0.14.1` for AgentToll MCP. Start without AGENT_PRIVATE_KEY for quote-only mode:
-
-```json
-{
-  "mcpServers": {
-    "agenttoll": {
-      "command": "npx",
-      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
-    }
-  }
-}
-```
-
-The free tools are get_payment_budget and get_payment_quote. Paid tools are get_price, get_base_gas, get_trending, get_base_token_price, get_base_address_info, get_fear_greed, get_base_trending_pools, get_market_brief, get_new_token_radar, get_try_premium, get_try_spread, get_base_portfolio, check_token_safety, scout_new_tokens, get_fresh_pools, get_radar_history, get_radar_scorecard, resolve_basename, watch_base_address, watch_new_tokens and watch_price_alert.
-
-Add AGENT_PRIVATE_KEY to enable payments, and AGENTTOLL_BUDGET_USDC to choose a session limit. MCP defaults to the hosted mainnet origin and requires AGENTTOLL_RECIPIENT for a custom origin. get_payment_quote accepts registered endpoint paths, never arbitrary URLs. Tool cancellation propagates to payment HTTP requests. See [mcp/README.md](mcp/README.md) for all prices and configuration.
-
-If you use the unscoped `agenttoll-mcp` package or an older version, replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.1` and restart the MCP process.
-
-The HTTP service uses **x402 v2**. Send the signed retry as `PAYMENT-SIGNATURE`, not legacy `X-PAYMENT`; read the quote from `PAYMENT-REQUIRED` and receipt from `PAYMENT-RESPONSE`. Use a v2 client rather than merely renaming a v1 payload's header. A rejected legacy request receives explicit migration guidance. Keep address-watch cursors opaque and pass them unchanged; only the initial `since` value may be an ISO timestamp.
-
 ## Discovery and development
 
 - [Catalog](https://agenttoll.app/api/catalog)
@@ -264,6 +339,6 @@ Development checks use mocked external data/payment boundaries. They do not send
 
 Use `npm run ops:check` for a bounded, unsigned health/catalog/quote check, `npm run ops:data` for actual snapshot age and source coverage, and `npm run ops:report -- --input requests.ndjson` for an offline usage/error/latency and payment-diagnostics summary. Keep-warm and scout snapshot scripts support explicit `--dry-run` and `--quote-only` modes after a build. The stats snapshot job resumes verified finalized checkpoints and rebuilds a legacy baseline once. See [OPERATIONS.md](OPERATIONS.md) for limits, metric definitions, read-only monitoring, scheduled jobs and release/rollback.
 
-After changing the MCP package version, run npm run generate from the repository root. An authorized release tag must match mcp-v<package version>; the workflow checks both dependency trees, generated artifacts, tests and types, then builds and smoke-tests the npm tarball before publishing.
+After changing the MCP package version, run `npm run generate` from the repository root. An authorized release tag must match `mcp-v<package version>`. The workflow checks both dependency trees, generated artifacts, tests and types, then builds and smoke-tests the npm tarball before publishing.
 
-MIT. This repository is the independent AgentToll project at agenttoll.app, not similarly named services operated elsewhere.
+[MIT license](LICENSE) · [AgentToll](https://agenttoll.app) · [Security policy](SECURITY.md)
