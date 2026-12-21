@@ -1,55 +1,104 @@
-# @tevfikefenew/agenttoll-mcp
+# AgentToll MCP
 
-Use `@tevfikefenew/agenttoll-mcp@0.14.1`. To migrate from the unscoped package, replace the package argument in your MCP client and restart it. The command name and environment variables stay the same.
+**Screen new Base pools with [Base Scout](https://agenttoll.app/base-scout.html) and follow new listings with [Watch Radar](https://agenttoll.app/watch-radar.html).** Connect an MCP client over stdio to inspect token risks, track pool activity and query Base mainnet data.
 
-Version 0.14.1 exposes 21 paid AgentToll tools and two free payment-inspection tools. The hosted API uses real USDC on Base mainnet. Base data always comes from mainnet, even when a self-hosted instance accepts Base Sepolia payments.
+[Free example report](https://agenttoll.app/inspect.html) · [All 23 tools](#tools) · [Official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.tevfikefeaydin%2Fagenttoll/versions/latest) · [GitHub](https://github.com/tevfikefeaydin/agenttoll)
 
-The server supports quote-only startup, session budgets, registered price and recipient checks, and cancellation and timeout protection.
+| Your question | MCP tool | Price in USDC |
+| --- | --- | ---: |
+| Which new pools meet my liquidity floor, and which risks were detected? | `scout_new_tokens` | 0.008 per call |
+| Which pools appeared in the ranked sample since my last check? | `watch_new_tokens` | 0.003 per poll |
+| What risks were detected for a specific token contract? | `check_token_safety` | 0.003 per call |
+| What would a call cost? How much budget remains? | `get_payment_quote`, `get_payment_budget` | Free |
 
-## Base pool research
-
-Use [Base Scout](https://agenttoll.app/base-scout.html) for risk signals or [Watch Radar](https://agenttoll.app/watch-radar.html) for cursor-based monitoring. Both sample a partial listing. Start with `get_payment_quote` using `{"path":"/api/base/scout"}` or `{"path":"/api/watch/radar"}`. [Read the agent skill](https://agenttoll.app/agenttoll-base-pools.md).
+Start without a wallet. The two free tools work without an API key. The other 21 tools use x402 v2 and charge real USDC on Base mainnet when you enable payments.
 
 ## Start without a wallet
 
-Run `npx -y @tevfikefenew/agenttoll-mcp@0.14.1` without `AGENT_PRIVATE_KEY` for quote-only mode, or configure your MCP client as follows.
+Use Node.js 22 or newer. Leave `AGENT_PRIVATE_KEY` unset. Add the `agenttoll` entry to your MCP client's configuration and restart the client.
 
 ```json
 {
   "mcpServers": {
     "agenttoll": {
       "command": "npx",
-      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.2"]
     }
   }
 }
 ```
 
-Without AGENT_PRIVATE_KEY, the server runs in quote-only mode. Call get_payment_budget to inspect the policy, or get_payment_quote with a concrete registered path such as /api/price/eth. Quote inspection does not accept an arbitrary URL and never signs or reserves budget. Paid tools return a missing-wallet error if payment is required.
+If your client asks for a launch command, use the following instead. The process waits for MCP messages on standard input.
 
-To enable hosted payments, add a dedicated funded wallet and a finite budget:
-
-```json
-"env": {
-  "AGENT_PRIVATE_KEY": "0x...",
-  "AGENTTOLL_NETWORK": "base",
-  "AGENTTOLL_BUDGET_USDC": "1"
-}
+```bash
+npx -y @tevfikefenew/agenttoll-mcp@0.14.2
 ```
 
-For a self-hosted testnet service, configure AGENTTOLL_URL, AGENTTOLL_NETWORK=base-sepolia and AGENTTOLL_RECIPIENT to the receiver you trust. Changing only the network cannot make the hosted mainnet API accept testnet USDC.
+**Upgrading from the unscoped package?** Replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart the server. The executable name and environment variables stay the same.
+
+### Try a free price comparison
+
+> Use only get_payment_quote. Compare one Base Scout screen of up to three pools with at least $25,000 in liquidity against four Watch Radar polls. Do not sign or pay.
+
+The agent needs two quotes. Pass each object separately to `get_payment_quote`.
+
+```json
+{"path":"/api/base/scout?minLiquidity=25000&pools=3"}
+```
+
+```json
+{"path":"/api/watch/radar"}
+```
+
+At the listed rates, one screen costs **0.008 USDC** and four polls cost **0.012 USDC**. Getting the quotes costs nothing. The tool accepts registered paths only. It never signs a payment or reserves funds. Use `get_payment_budget` to check the session balance.
+
+## Base pool research
+
+### Base Scout
+
+Ask for a shortlist when you want liquidity and token risks in one response. This example requests up to three pools with at least $25,000 in reported liquidity.
+
+**Paid tool** — `scout_new_tokens`
+
+```json
+{"minLiquidity":25000,"pools":3}
+```
+
+The default is three pools with a $15,000 floor. You can request one to four. Read `failed`, `warnings` and `unchecked` together. For example, `"unchecked": ["concentration"]` means holder concentration is unknown. If `safety` is null, the assessment was unavailable. Even a clear verdict cannot guarantee safety.
+
+[Explore the Scout example](https://agenttoll.app/base-scout.html)
+
+### Watch Radar
+
+Use `watch_new_tokens` for changes since your previous observation. Each poll is a separate paid call, **including a poll that returns zero matches**. Choose a polling limit before automating.
+
+1. Start with `{}`. Process the returned pools before saving the ISO `cursor`.
+2. For the next poll, pass the saved value as `since`. The timestamp below is illustrative.
+3. Store the new cursor after processing the response. Stop if the payment outcome is uncertain.
+
+```json
+{"since":"2026-08-05T13:01:33Z"}
+```
+
+Both tools sample a ranked listing. Liquidity filters and late indexing can hide new pools. An empty result only means the sample had no matches. Scout selects its own pools. To investigate a particular Radar result, use its token contract address with `check_token_safety`.
+
+[Explore the Radar example](https://agenttoll.app/watch-radar.html) · [Base pool agent skill](https://agenttoll.app/agenttoll-base-pools.md) · [API catalog](https://agenttoll.app/api/catalog)
 
 ## Configuration and payment limits
+
+To enable payments, supply a dedicated funded wallet through your client's secret store and set a finite session budget. Keep keys out of shared configuration, chat and logs. For example, set `AGENTTOLL_BUDGET_USDC` to `0.02` and `AGENTTOLL_MAX_PER_CALL_USDC` to `0.008` to cap a session at the listed cost of one Scout screen and four Radar polls.
+
+For a self-hosted testnet service, configure `AGENTTOLL_URL`, `AGENTTOLL_NETWORK=base-sepolia` and the trusted `AGENTTOLL_RECIPIENT`. The hosted API accepts mainnet USDC only. Base data comes from mainnet even when a self-hosted service accepts testnet payments.
 
 | Setting | Behavior |
 | --- | --- |
 | AGENT_PRIVATE_KEY | Optional paying-wallet secret. Omit for quote-only use. |
-| AGENTTOLL_URL | API origin; defaults to https://agenttoll.app. |
-| AGENTTOLL_NETWORK | base (default) or base-sepolia; must match the service's payment network. |
-| AGENTTOLL_RECIPIENT | Required trusted receiver for a custom origin. Hosted default: 0xe55359021a6a22d8385b827405991c56075f56f8. |
-| AGENTTOLL_BUDGET_USDC | Session limit, default 1 USDC, maximum six decimal places; zero disables payments. |
+| AGENTTOLL_URL | API origin. Defaults to https://agenttoll.app. |
+| AGENTTOLL_NETWORK | base (default) or base-sepolia. Must match the service's payment network. |
+| AGENTTOLL_RECIPIENT | Required trusted receiver for a custom origin. The hosted service uses the built-in trusted recipient. |
+| AGENTTOLL_BUDGET_USDC | Session limit of 1 USDC by default. Use up to six decimal places. Zero disables payments. |
 | AGENTTOLL_MAX_PER_CALL_USDC | Optional lower ceiling. A server quote can never exceed its registered endpoint price. |
-| AGENTTOLL_TIMEOUT_MS | Total quote/sign/retry/body deadline, default 30000; integer 1–300000. |
+| AGENTTOLL_TIMEOUT_MS | Total quote/sign/retry/body deadline, default 30000. Accepts an integer 1–300000. |
 
 The client verifies the registered route, origin, exact USDC amount, network, asset and recipient before signing. Redirects and unrecognized payment methods are rejected. Concurrent calls reserve budget atomically. Cancellation from the MCP client propagates to HTTP and prevents signing a quote that arrives later.
 
@@ -61,29 +110,29 @@ x402 v2 uses PAYMENT-REQUIRED for the quote, PAYMENT-SIGNATURE for the retry and
 
 | Tool | USDC per call |
 | --- | --- |
-| get_payment_budget | free |
-| get_payment_quote | free |
-| get_price | $0.001 |
-| get_base_gas | $0.001 |
-| get_trending | $0.002 |
-| get_base_token_price | $0.001 |
-| get_base_address_info | $0.001 |
-| get_fear_greed | $0.001 |
-| get_base_trending_pools | $0.002 |
-| get_market_brief | $0.005 |
-| get_new_token_radar | $0.003 |
-| get_try_premium | $0.002 |
-| get_try_spread | $0.002 |
-| get_base_portfolio | $0.003 |
-| check_token_safety | $0.003 |
-| scout_new_tokens | $0.008 |
-| get_fresh_pools | $0.004 |
-| get_radar_history | $0.002 |
-| get_radar_scorecard | $0.005 |
-| resolve_basename | $0.001 |
-| watch_base_address | $0.002 |
-| watch_new_tokens | $0.003 |
-| watch_price_alert | $0.001 |
+| `get_payment_budget` | free |
+| `get_payment_quote` | free |
+| `get_price` | $0.001 |
+| `get_base_gas` | $0.001 |
+| `get_trending` | $0.002 |
+| `get_base_token_price` | $0.001 |
+| `get_base_address_info` | $0.001 |
+| `get_fear_greed` | $0.001 |
+| `get_base_trending_pools` | $0.002 |
+| `get_market_brief` | $0.005 |
+| `get_new_token_radar` | $0.003 |
+| `get_try_premium` | $0.002 |
+| `get_try_spread` | $0.002 |
+| `get_base_portfolio` | $0.003 |
+| `check_token_safety` | $0.003 |
+| `scout_new_tokens` | $0.008 |
+| `get_fresh_pools` | $0.004 |
+| `get_radar_history` | $0.002 |
+| `get_radar_scorecard` | $0.005 |
+| `resolve_basename` | $0.001 |
+| `watch_base_address` | $0.002 |
+| `watch_new_tokens` | $0.003 |
+| `watch_price_alert` | $0.001 |
 
 Optional parameters do not change registered prices. Tool schemas describe accepted inputs; the [catalog](https://agenttoll.app/api/catalog) lists routes and parameters.
 
@@ -99,8 +148,8 @@ Data responses include freshness/network/request metadata; structured API errors
 
 The repository build synchronizes the endpoint manifest, payment policy and package version before compiling. The published dist includes version.js, so the handshake does not depend on missing source-tree files.
 
-After changing mcp/package.json, run npm run generate from the repository root to synchronize runtime version data and mcp/server.json. The release workflow checks the tag, generated artifacts, tests and types, then builds MCP once. `npm run smoke:mcp -- --artifact-dir <directory>` packs that build, installs the actual archive in a fresh temporary project outside ancestor dependency trees, and checks the real stdio process with freshly resolved npm dependencies. Seven offline cases cover keyless quote/budget inspection, a normal synthetic payment, and budget, recipient, price, timeout and cancellation rejection. Runtime network connections are blocked and signing uses ephemeral unfunded keys.
+After changing mcp/package.json, run `npm run generate` from the repository root to synchronize runtime version data and mcp/server.json. The release workflow checks the tag, generated artifacts, tests and types, then builds MCP once. `npm run smoke:mcp -- --artifact-dir <directory>` packs that build, installs the actual archive in a fresh temporary project outside ancestor dependency trees, and checks the real stdio process with freshly resolved npm dependencies. Seven offline cases cover keyless quote/budget inspection, a normal synthetic payment, and budget, recipient, price, timeout and cancellation rejection. Runtime network connections are blocked and signing uses ephemeral unfunded keys.
 
-The workflow publishes the exact verified tarball with provenance, then downloads the explicit public npm version, compares SHA-512 integrity against the tested bytes, and repeats consumer checks. A changed artifact or mismatched mcp-v<version> tag stops publication. Registry metadata is a separate publication; the presence of server.json does not establish a public MCP Registry listing.
+The workflow publishes the exact verified tarball with provenance, then downloads the explicit public npm version, compares SHA-512 integrity against the tested bytes, and repeats consumer checks. A changed artifact or mismatched `mcp-v<version>` tag stops publication. Registry metadata is a separate publication; the presence of server.json does not establish a public MCP Registry listing.
 
 MIT — [source](https://github.com/tevfikefeaydin/agenttoll).

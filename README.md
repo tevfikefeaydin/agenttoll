@@ -37,7 +37,7 @@
 Use Node.js 22 or newer. Start the stdio server from a terminal with `AGENT_PRIVATE_KEY` unset for quote-only use.
 
 ```bash
-npx -y @tevfikefenew/agenttoll-mcp@0.14.1
+npx -y @tevfikefenew/agenttoll-mcp@0.14.2
 ```
 
 For a client that uses `mcpServers`, add the `agenttoll` entry to your existing configuration and restart the client. The client launches the server for you.
@@ -47,7 +47,7 @@ For a client that uses `mcpServers`, add the `agenttoll` entry to your existing 
   "mcpServers": {
     "agenttoll": {
       "command": "npx",
-      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.1"]
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.2"]
     }
   }
 }
@@ -61,7 +61,7 @@ The agent can call `get_payment_quote` with `{"path":"/api/base/scout?minLiquidi
 
 - **Free tools** — `get_payment_quote` accepts registered paths and `get_payment_budget` shows remaining and reserved funds.
 - **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
-- **Upgrading** — If you used the old unscoped package, replace its package argument with `@tevfikefenew/agenttoll-mcp@0.14.1` and restart. The executable name and environment variables stay the same.
+- **Upgrading** — If you used the old unscoped package, replace its package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart. The executable name and environment variables stay the same.
 
 ## Try the HTTP API without a wallet
 

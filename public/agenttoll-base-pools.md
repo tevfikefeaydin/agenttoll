@@ -5,7 +5,7 @@ description: Screen new liquidity pools on Base with AgentToll Base Scout or mon
 
 # Research new Base pools
 
-Use the AgentToll MCP server if available. The current MCP launch command is `npx -y @tevfikefenew/agenttoll-mcp@0.14.1`. No wallet is needed to compare prices or explain an example. Never request or print keys, payment signatures or wallet credentials.
+Use the AgentToll MCP server if available. The current MCP launch command is `npx -y @tevfikefenew/agenttoll-mcp@0.14.2`. No wallet is needed to compare prices or explain an example. Never request or print keys, payment signatures or wallet credentials.
 
 ## Select one workflow
 
