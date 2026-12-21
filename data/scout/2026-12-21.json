@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-21",
+  "at": "2026-12-21T16:58:39.942Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Paper / USDC",
+      "pool": "0x9a3c676184e86a9cc8cb6e8e0118c33432bf5ac4e206f7e2381adf6c1148031f",
+      "token": "0x6cfccfea02112c886cb94d8acf38a346f925f080",
+      "createdAt": "2026-12-21T05:26:27Z",
+      "priceUsd": 0.000101696034559151,
+      "volume24hUsd": 11175871.2083837,
+      "liquidityUsd": 10216410.6867,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot"
+        ]
+      }
+    }
+  ]
+}
