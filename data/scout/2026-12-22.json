@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-22",
+  "at": "2026-12-22T15:07:57.109Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 4,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "GOOSE / WETH",
+      "pool": "0xe094d3d99271e9ee42c0bf428af3dba0e52effb6",
+      "token": "0xae41780bf85837f1c88973011cb7ddace34d5420",
+      "createdAt": "2026-12-22T14:58:10Z",
+      "priceUsd": 0.0000244979382358068,
+      "volume24hUsd": 15703.6393418,
+      "liquidityUsd": 177231.1953,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ALM / WETH",
+      "pool": "0x6420547e5fa920e6eea5771ea9ddbdd8b5bc12d2",
+      "token": "0x95eccb103b56fa31810610904ef07d6ab535a15e",
+      "createdAt": "2026-12-22T15:01:16Z",
+      "priceUsd": 0.00000875550239246299,
+      "volume24hUsd": 4446.4383516106,
+      "liquidityUsd": 126013.8777,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "FCR / WETH 0.01%",
+      "pool": "0x985cfe716bbbe59cc0eadec028cbf274f7f68d41b74670b6b8143fcd4245924a",
+      "token": "0x469e8bb254df093189e28b193003a176b3b07c70",
+      "createdAt": "2026-12-22T14:55:43Z",
+      "priceUsd": 0.00216099804981949,
+      "volume24hUsd": 307.7746473433,
+      "liquidityUsd": 506054.1453,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Cashmere Labs / WETH",
+      "pool": "0x63a10ac1e007293dd7064c786fd4ca8545af286dbdf75407a60b7f2591c5b615",
+      "token": "0x1a54fb17cca58c877ff4d76d7536d14137bdaf88",
+      "createdAt": "2026-12-22T14:58:36Z",
+      "priceUsd": 0.000205895766214032,
+      "volume24hUsd": 20.3876108971,
+      "liquidityUsd": 203645.598,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
