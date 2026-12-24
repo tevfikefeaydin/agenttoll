@@ -1,7 +1,7 @@
 import { cached } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { getPrice } from "./prices.js";
-import { getNewTokenRadar } from "./radar.js";
+import { DEFAULT_MIN_LIQUIDITY_USD, radarListing } from "./radar.js";
 import { blockscoutFetch } from "./sources.js";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { activityProvider, activityPageToken, ankrActivityPage, type ActivityTx as Tx } from "./activity-provider.js";
@@ -209,9 +209,12 @@ export async function getAddressActivity(address: string, since?: string) {
 /** Pools from the new-token radar that appeared after the given cursor. */
 export async function getRadarSince(since?: string) {
   const sinceMs = parseSince(since);
-  const radar = await getNewTokenRadar();
-  const fresh = radar.pools.filter((p) => Date.parse(p.createdAt) > sinceMs);
-  const newest = radar.pools.reduce<string | null>(
+  const radar = await radarListing();
+  // The cursor moves past everything listed, so report everything listed: a
+  // "busiest 15" cut would hide a quiet new pool for good.
+  const listed = radar.pools.filter((p) => p.liquidityUsd >= DEFAULT_MIN_LIQUIDITY_USD);
+  const fresh = listed.filter((p) => Date.parse(p.createdAt) > sinceMs);
+  const newest = listed.reduce<string | null>(
     (acc, p) => (!acc || Date.parse(p.createdAt) > Date.parse(acc) ? p.createdAt : acc),
     null,
   );
@@ -232,9 +235,10 @@ export async function getRadarSince(since?: string) {
       scope: "ranked-radar-listing",
       source: radar.source,
       observedAt: radar.at,
-      note: "A limited, liquidity-filtered ranked listing, not an exhaustive pool event stream. Pools can be absent or appear after the cursor has advanced.",
+      note: ["A limited, liquidity-filtered ranked listing, not an exhaustive pool event stream. Pools can be absent or appear after the cursor has advanced.",
+        radar.note].filter(Boolean).join(" "),
     },
-    at: new Date().toISOString(),
+    at: radar.at,
   };
 }
 

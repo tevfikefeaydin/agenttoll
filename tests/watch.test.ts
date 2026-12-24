@@ -170,3 +170,16 @@ test("wallet watch drains three real-shaped Blockscout pages", async (t) => {
   }
   assert.equal(new Set(events.map(event => event.hash)).size, 101);
 });
+
+test("radar watch reports every new pool the cursor moves past, not only the busiest", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2036-01-01T12:00:00Z"));
+  const rows = Array.from({ length: 40 }, (_, i) => ({
+    attributes: { name: `Pool ${i}`, address: address(200 + i), pool_created_at: new Date(Date.parse("2036-01-01T11:00:00Z") + i * 1000).toISOString(),
+      base_token_price_usd: "1", volume_usd: { h24: String(1000 - i) }, reserve_in_usd: i % 10 ? "20000" : "500" },
+  }));
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    json({ data: String(input).endsWith("page=2") ? rows.slice(20) : rows.slice(0, 20) }));
+  const result = await getRadarSince("2036-01-01T11:00:00Z");
+  assert.equal(result.count, 36, "all but the four below the liquidity floor");
+  assert.equal(result.cursor, rows[39].attributes.pool_created_at);
+});

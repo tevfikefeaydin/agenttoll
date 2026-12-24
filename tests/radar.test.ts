@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getNewTokenRadar } from "../src/services/radar.js";
+import { getScout } from "../src/services/scout.js";
 
 const pool = { attributes: { name: "New Token / WETH", address: `0x${"1".repeat(40)}`,
   pool_created_at: "2026-09-30T12:00:00Z", base_token_price_usd: "1", volume_usd: { h24: "100" }, reserve_in_usd: "5000" },
@@ -53,7 +54,7 @@ test("zero and positive low liquidity remain valid for both numeric provider rep
     const url = String(input);
     assert.match(url, /new_pools\?page=/);
     return Response.json({ data: url.endsWith("page=1")
-      ? liquidity.map(value => ({ ...pool, attributes: { ...pool.attributes, reserve_in_usd: value } })) : [] });
+      ? liquidity.map((value, i) => ({ ...pool, attributes: { ...pool.attributes, address: `0x${"1".repeat(39)}${i}`, reserve_in_usd: value } })) : [] });
   });
   assert.equal((await getNewTokenRadar()).count, 0);
   const result = await getNewTokenRadar("0");
@@ -95,18 +96,43 @@ test("malformed primary liquidity falls back instead of caching a successful emp
   }
 });
 
-test("a malformed pool cannot be hidden by valid primary liquidity", async (t) => {
-  const now = Date.parse("2034-01-01T12:00:00Z");
-  t.mock.method(Date, "now", () => now);
+const listed = (n: number, attributes = {}) => ({ ...pool, relationships: {},
+  attributes: { ...pool.attributes, address: `0x${String(n).padStart(64, "0")}`, reserve_in_usd: "20000", ...attributes } });
+
+test("an unreadable pool is left out and disclosed without losing the new-pool listing", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2034-01-01T12:00:00Z"));
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
-    const url = String(input);
-    const valid = { ...pool, attributes: { ...pool.attributes, reserve_in_usd: "20000",
-      pool_created_at: new Date(now - 1000).toISOString() } };
-    if (url.includes("new_pools")) return Response.json({ data: url.endsWith("page=1")
-      ? [valid, { ...pool, attributes: { ...pool.attributes, reserve_in_usd: "broken" } }] : [] });
-    return Response.json({ data: [valid] });
+    assert.match(String(input), /new_pools\?page=/, "one bad row must not switch to the listing of older pools");
+    return Response.json({ data: String(input).endsWith("page=1")
+      ? [listed(1), listed(2, { reserve_in_usd: null }), listed(3, { pool_created_at: null }), {}] : [listed(1), listed(4)] });
   });
   const result = await getNewTokenRadar();
-  assert.equal(result.source, "geckoterminal-recent-volume");
-  assert.equal(result.count, 1);
+  assert.equal(result.source, "geckoterminal-new-pools");
+  assert.deepEqual(result.pools.map(p => p.pool), [listed(1), listed(4)].map(p => p.attributes.address), "a pool on both pages counts once");
+  assert.equal(result.partial, true);
+  assert.match(result.note!, /^3 listed pool/);
+});
+
+test("a complete listing carries no note, a lost page or the degraded listing does", async (t) => {
+  let now = Date.parse("2035-01-01T12:00:00Z"), down = /none/;
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => down.test(String(input))
+    ? new Response(null, { status: 404 })
+    : Response.json({ data: String(input).endsWith("page=2") ? [] : [listed(1, { pool_created_at: new Date(now - 1000).toISOString() })] }));
+  const complete = await getNewTokenRadar();
+  assert.equal(complete.count, 1);
+  assert.ok(!("partial" in complete) && !("note" in complete));
+  now += 301_000; down = /page=2/;
+  const lost = await getNewTokenRadar();
+  assert.equal(lost.source, "geckoterminal-new-pools");
+  assert.match(lost.note!, /second page was unavailable/);
+  now += 301_000; down = /new_pools/;
+  const degraded = await getNewTokenRadar();
+  assert.equal(degraded.source, "geckoterminal-recent-volume");
+  assert.match(degraded.note!, /new-pool listing was unavailable/);
+  now += 200_000;
+  const scout = await getScout();
+  assert.equal(scout.at, degraded.at, "the scout must state the age of the listing it was made from");
+  assert.equal(scout.note, degraded.note);
 });

@@ -44,6 +44,7 @@ export async function getScout(minLiquidityRaw?: string, poolsRaw?: string) {
   const pools: ScoutPool[] = [];
   let checked = 0;
   let unchecked = 0;
+  let at = radar.at; // of the oldest part
   const settled = await Promise.allSettled(
     radar.pools.map(async (pool) => (pool.token ? await getTokenSafety(pool.token) : null)),
   );
@@ -59,6 +60,7 @@ export async function getScout(minLiquidityRaw?: string, poolsRaw?: string) {
       return;
     }
     checked++;
+    if (s.at < at) at = s.at;
     pools.push({
       ...pool,
       safety: {
@@ -86,8 +88,9 @@ export async function getScout(minLiquidityRaw?: string, poolsRaw?: string) {
       clear: byVerdict("clear"),
     },
     source: radar.source,
+    ...(radar.partial ? { partial: true, note: radar.note } : {}),
     disclaimer:
       "Automated checks against public data, not investment advice. Passing every check does not make a token safe.",
-    at: new Date().toISOString(),
+    at,
   };
 }
