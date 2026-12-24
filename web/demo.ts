@@ -1,9 +1,10 @@
-/** Browser wallet demo. public/app.js passes the quote the visitor inspected. */
+/** Browser wallet demo. app.ts passes the quote the visitor inspected. */
 import { createWalletClient, custom, type EIP1193Provider } from "viem";
 import { base, baseSepolia } from "viem/chains";
 import { toClientEvmSigner } from "@x402/evm";
 import { decodePaymentResponseHeader } from "@x402/fetch";
 import { createPaymentClient, createPaymentDeadline, getNetworkConfig, registeredEndpoint } from "../src/payment-policy.js";
+import { requestProblem } from "./request-problem.js";
 
 type Show = (html: string, tone?: "quote" | "ok" | "err" | "wait") => void;
 interface BrowserPaymentOptions { quote?: unknown; recipient?: string; timeoutMs?: number; client?: string; showRaw?: boolean; }
@@ -14,10 +15,32 @@ const esc = (value: unknown) => String(value).replace(/[&<>"']/g, character =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] as string,
 );
 
+const ether = { name: "Ether", symbol: "ETH", decimals: 18 };
+/** Fixed public settings. A quote or server response never chooses what a wallet is asked to add. */
+const WALLET_NETWORKS = {
+  base: { chainId: "0x2105", chainName: "Base", nativeCurrency: ether, rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"] },
+  "base-sepolia": { chainId: "0x14a34", chainName: "Base Sepolia", nativeCurrency: ether, rpcUrls: ["https://sepolia.base.org"], blockExplorerUrls: ["https://sepolia.basescan.org"] },
+};
+/** Code 4902: the wallet does not know this network. Some mobile wallets nest the code. */
+const networkMissing = (error: any) => error?.code === 4902 || error?.data?.originalError?.code === 4902;
+
+/** Phones have no wallet extensions, so hand over an address that opens in the wallet app. */
+function showWalletHelp(show: Show) {
+  const page = window.location.href;
+  show('<span class="bad">No browser wallet found.</span><p class="dim">On a phone, open this page in your wallet app’s browser:</p>' +
+    '<p><code>' + esc(page) + '</code></p><p class="dim"><button id="copy-page-address" type="button" class="button secondary btn btn-ghost">Copy page address</button></p>' +
+    '<p class="dim">On a computer, install a Base-compatible wallet and reload, or call the API from your own code. Nothing was charged.</p>', "err");
+  const copy = globalThis.document?.getElementById("copy-page-address");
+  copy?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(page); copy.textContent = "Address copied"; }
+    catch { copy.textContent = "Select the address above to copy it"; }
+  });
+}
+
 export async function pay(endpoint: string, show: Show, options: BrowserPaymentOptions = {}): Promise<BrowserPaymentOutcome> {
   const provider = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
   if (!provider) {
-    show('<span class="bad">No browser wallet found.</span><p class="dim">Install a Base-compatible wallet and reload, or call the API from your own code.</p>', "err");
+    showWalletHelp(show);
     return { status: "failed", authorizationPossible: false };
   }
 
@@ -58,7 +81,13 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
     let chainId = await operation.run(() => provider.request({ method: "eth_chainId" }));
     if (String(chainId).toLowerCase() !== expectedChainId) {
       show('<span class="dim">Switching your wallet to ' + esc(config.name) + '…</span>', "wait");
-      await operation.run(() => provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: expectedChainId }] }));
+      const switchNetwork = () => operation.run(() => provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: expectedChainId }] }));
+      try { await switchNetwork(); } catch (error) {
+        if (!networkMissing(error)) throw error;
+        show('<span class="dim">Your wallet does not have ' + esc(config.name) + ' yet. Approve adding it in your wallet…</span>', "wait");
+        await operation.run(() => provider.request({ method: "wallet_addEthereumChain", params: [WALLET_NETWORKS[network]] }));
+        await switchNetwork();
+      }
       chainId = await operation.run(() => provider.request({ method: "eth_chainId" }));
     }
     if (String(chainId).toLowerCase() !== expectedChainId) throw new Error(`Your wallet is still not on ${config.name}. Switch the network manually and try again.`);
@@ -85,10 +114,14 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
     const client = createPaymentClient(network, signer, policyOptions);
     const response = await operation.run(() => client.fetchWithPayment(url, { signal: operation.signal, headers }, pinnedQuote));
     if (!response.ok) {
+      // The server refused before the wallet was asked to sign.
+      if (!signed) throw new Error(`Expected a payment quote, received HTTP ${response.status}.`);
       let reason = "";
       try {
         const header = response.headers.get("payment-required");
-        reason = header ? String((JSON.parse(atob(header)) as { error?: string }).error ?? "") : "";
+        // A payment declined at settlement carries no new quote; its body names the reason.
+        reason = String((header ? (JSON.parse(atob(header)) as { error?: string }).error :
+          (await operation.run(() => response.json()) as { reason?: string }).reason) ?? "");
       } catch { /* Fall back to the HTTP status. */ }
       const noFunds = /reverted|insufficient|exceeds balance/i.test(reason);
       show('<span class="bad">Payment did not complete.</span><p class="dim">' +
@@ -110,9 +143,9 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
     return { status: "delivered", data, transaction: tx ?? null, network, signed };
   } catch (error) {
     const message = (error as Error)?.message ?? String(error);
-    let friendly = message;
+    let friendly = requestProblem(error);
     let hint = "";
-    if (/rejected|denied|4001/i.test(message) && !/invalid_signature/i.test(message)) {
+    if (((error as { code?: unknown } | null)?.code === 4001 || /rejected|denied|4001/i.test(message)) && !/invalid_signature/i.test(message)) {
       friendly = signed ? "The wallet request was rejected. Check your wallet before retrying the authorized payment." : "You rejected the wallet request; no payment was submitted.";
     } else if (/insufficient|balance|transfer amount exceeds/i.test(message)) {
       friendly = `That wallet needs USDC on ${networkName}.`;
@@ -130,7 +163,9 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
         ? '<p class="dim">This is a smart contract wallet. The facilitator may not support its signature format; try a regular EOA wallet.</p>'
         : '<p class="dim">Check the wallet and the server error before retrying. If this persists, report it on <a href="https://github.com/tevfikefeaydin/agenttoll/issues">GitHub</a>.</p>';
     }
-    if (signed || signing) hint += '<p class="dim">A payment authorization may still be valid. Inspect your wallet and receipt before paying again.</p>';
+    hint += signed || signing
+      ? '<p class="dim">A payment authorization may still be valid. Inspect your wallet and receipt before paying again.</p>'
+      : '<p class="dim">Nothing was charged.</p>';
     show('<span class="bad">' + esc(friendly) + '</span>' + hint, "err");
     return { status: "failed", authorizationPossible: signed || signing };
   } finally { deadline?.close(); }

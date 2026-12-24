@@ -32,7 +32,8 @@ function quote(testnet = false, changes: Record<string, unknown> = {}) {
 function browser(options: {
   testnet?: boolean; signError?: string; accountError?: string; wrongChain?: boolean;
   contract?: boolean; liveQuote?: ReturnType<typeof quote>; status?: number; reason?: string;
-  changeChainOnSign?: boolean;
+  changeChainOnSign?: boolean; missingNetwork?: Error; addError?: Error; quoteStatus?: number; offline?: boolean;
+  settlement?: { status: number; body: object };
 } = {}) {
   const account = privateKeyToAccount(generatePrivateKey());
   const shown: { html: string; tone: string }[] = [];
@@ -40,8 +41,9 @@ function browser(options: {
   const codeAddresses: unknown[] = [];
   const walletRequests: string[] = [];
   const requests: Request[] = [];
+  const added: unknown[] = [];
   let chainChecks = 0;
-  let chainId = options.testnet ? "0x14a34" : "0x2105";
+  let chainId = options.missingNetwork ? "0x1" : options.testnet ? "0x14a34" : "0x2105";
   const provider = {
     async request({ method, params }: { method: string; params?: any[] }) {
       walletRequests.push(method);
@@ -53,7 +55,16 @@ function browser(options: {
         chainChecks++;
         return options.wrongChain || (options.changeChainOnSign && chainChecks > 1) ? "0x1" : chainId;
       }
-      if (method === "wallet_switchEthereumChain") { chainId = params?.[0].chainId; return null; }
+      if (method === "wallet_switchEthereumChain") {
+        if (options.missingNetwork && !added.length) throw options.missingNetwork;
+        chainId = params?.[0].chainId;
+        return null;
+      }
+      if (method === "wallet_addEthereumChain") {
+        if (options.addError) throw options.addError;
+        added.push(params);
+        return null;
+      }
       if (method === "eth_getCode") { codeAddresses.push(params?.[0]); return options.contract ? "0x6000" : "0x"; }
       if (method === "eth_signTypedData_v4") {
         const data = JSON.parse(params?.[1]);
@@ -69,11 +80,14 @@ function browser(options: {
     const request = new Request(input, init);
     requests.push(request);
     assert.equal(new URL(request.url).origin, API, "Browser must not use an external RPC");
+    if (options.offline) throw new TypeError("Failed to fetch");
+    if (options.quoteStatus) return new Response("<html>Bad gateway</html>", { status: options.quoteStatus });
     if (!request.headers.has("payment-signature")) {
       return new Response(null, { status: 402, headers: {
         "payment-required": Buffer.from(JSON.stringify(options.liveQuote ?? quote(options.testnet))).toString("base64"),
       } });
     }
+    if (options.settlement) return Response.json(options.settlement.body, { status: options.settlement.status });
     if (options.status && options.status !== 200) return new Response(null, {
       status: options.status,
       headers: { "payment-required": Buffer.from(JSON.stringify({ ...quote(options.testnet), error: options.reason })).toString("base64") },
@@ -81,7 +95,7 @@ function browser(options: {
     return Response.json({ symbol: "eth", usd: 2000 });
   };
   return {
-    account, signatures, codeAddresses, shown, walletRequests, requests,
+    account, signatures, codeAddresses, shown, walletRequests, requests, added,
     show: (html: string, tone: string) => { shown.push({ html, tone }); },
   };
 }
@@ -143,6 +157,71 @@ test("a failed network switch never reaches signing", async () => {
   assert.equal(fixture.signatures.length, 0);
 });
 
+const coded = (message: string, details: object) => Object.assign(new Error(message), details);
+const unknownNetwork = [
+  ["code 4902", () => coded("Unrecognized chain ID", { code: 4902 })],
+  ["a nested code 4902", () => coded("Internal error", { code: -32603, data: { originalError: { code: 4902 } } })],
+] as const;
+const networkSettings = {
+  Base: { chainId: "0x2105", chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"] },
+  "Base Sepolia": { chainId: "0x14a34", chainName: "Base Sepolia", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+    rpcUrls: ["https://sepolia.base.org"], blockExplorerUrls: ["https://sepolia.basescan.org"] },
+};
+for (const [network, settings] of Object.entries(networkSettings)) for (const [reply, missing] of unknownNetwork) {
+  test(`a wallet that answers ${reply} is offered ${network} with fixed settings, then switched and checked again`, async () => {
+    const testnet = network === "Base Sepolia";
+    const fixture = browser({ testnet, missingNetwork: missing() });
+    await pay(API + ENDPOINT, fixture.show, { quote: quote(testnet) });
+    assert.deepEqual(fixture.added, [[settings]]);
+    assert.deepEqual(fixture.walletRequests, ["eth_requestAccounts", "eth_chainId", "wallet_switchEthereumChain", "wallet_addEthereumChain",
+      "wallet_switchEthereumChain", "eth_chainId", "eth_chainId", "eth_signTypedData_v4"]);
+    assert.equal(Number(fixture.signatures[0].domain.chainId), Number(settings.chainId));
+    assert.equal(fixture.shown.at(-1)?.tone, "ok");
+  });
+}
+
+test("a wallet that adds the network but stays on another one is never asked to sign", async () => {
+  const fixture = browser({ missingNetwork: unknownNetwork[0][1](), wrongChain: true });
+  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  assert.equal(fixture.added.length, 1);
+  assert.match(fixture.shown.at(-1)?.html ?? "", /still not on Base mainnet\..*Nothing was charged/s);
+  assert.equal(fixture.walletRequests.includes("eth_signTypedData_v4"), false);
+  assert.deepEqual(result, { status: "failed", authorizationPossible: false });
+});
+
+test("refusing to add the network says that nothing was charged", async () => {
+  // Wallets word a refusal differently; the code is what they share.
+  const fixture = browser({ missingNetwork: unknownNetwork[0][1](), addError: coded("Request cancelled", { code: 4001 }) });
+  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  assert.match(fixture.shown.at(-1)?.html ?? "", /You rejected the wallet request; no payment was submitted\..*Nothing was charged/s);
+  assert.deepEqual(fixture.walletRequests, ["eth_requestAccounts", "eth_chainId", "wallet_switchEthereumChain", "wallet_addEthereumChain"]);
+  assert.equal(fixture.requests.length, 0);
+  assert.deepEqual(result, { status: "failed", authorizationPossible: false });
+});
+
+test("any other network error is not answered with a request to add a network", async () => {
+  const fixture = browser({ missingNetwork: coded("Internal error", { code: -32603 }) });
+  await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  assert.equal(fixture.walletRequests.includes("wallet_addEthereumChain"), false);
+  assert.match(fixture.shown.at(-1)?.html ?? "", /Nothing was charged/);
+});
+
+for (const [name, options, wording] of [
+  ["a lost connection", { offline: true }, /could not be reached\. Check your internet connection\./],
+  ["a server error", { quoteStatus: 502 }, /temporarily unavailable \(HTTP 502\)/],
+  ["the request limit", { quoteStatus: 429 }, /Too many requests/],
+] as const) {
+  test(`${name} before signing is explained in plain words and charges nothing`, async () => {
+    const fixture = browser(options);
+    const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+    assert.match(fixture.shown.at(-1)?.html ?? "", wording);
+    assert.match(fixture.shown.at(-1)?.html ?? "", /Nothing was charged/);
+    assert.doesNotMatch(fixture.shown.at(-1)?.html ?? "", /Failed to fetch|Expected a payment quote/);
+    assert.deepEqual(result, { status: "failed", authorizationPossible: false });
+  });
+}
+
 test("a network change while fetching the quote is caught at the signing boundary", async () => {
   const fixture = browser({ changeChainOnSign: true });
   await pay(API + ENDPOINT, fixture.show, { quote: quote() });
@@ -173,6 +252,20 @@ test("a facilitator failure is shown as an error with the quoted network", async
   assert.match(fixture.shown.at(-1)?.html ?? "", /Base Sepolia/i);
   assert.doesNotMatch(fixture.shown.at(-1)?.html ?? "", /nothing was charged/i);
 });
+
+for (const [name, settlement, wording] of [
+  ["declined for lack of funds", { status: 402, body: { code: "PAYMENT_DECLINED", reason: "insufficient_funds", paymentOutcome: "declined" } }, /needs USDC on Base mainnet/],
+  ["declined for another reason", { status: 402, body: { code: "PAYMENT_DECLINED", reason: "invalid_transaction_state", paymentOutcome: "declined" } }, /<code>invalid_transaction_state<\/code>\. Check your wallet/],
+  ["left unconfirmed", { status: 504, body: { code: "REQUEST_TIMEOUT", paymentOutcome: "unknown" } }, /<code>HTTP 504<\/code>\. Check your wallet/],
+] as const) {
+  test(`a signed payment ${name} is explained and never described as free`, async () => {
+    const fixture = browser({ settlement });
+    const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+    assert.match(fixture.shown.at(-1)?.html ?? "", wording);
+    assert.doesNotMatch(fixture.shown.at(-1)?.html ?? "", /nothing was charged/i);
+    assert.deepEqual(result, { status: "failed", authorizationPossible: true });
+  });
+}
 
 test("an unfinished browser fetch is aborted and reported as a timeout", async () => {
   const fixture = browser();
@@ -205,6 +298,32 @@ test("missing wallet produces an install hint without a rejected promise", async
   await assert.doesNotReject(pay(API + ENDPOINT, fixture.show, { quote: quote() }));
   assert.equal(fixture.shown.at(-1)?.tone, "err");
   assert.match(fixture.shown.at(-1)?.html ?? "", /No browser wallet/i);
+});
+
+test("without a wallet the help offers this page's address to open in a wallet app", async (t) => {
+  const fixture = browser();
+  const href = `${API}/inspect.html?token=${RECIPIENT}&note="<b>"`;
+  const click: (() => Promise<void>)[] = [];
+  const button = { textContent: "Copy page address", addEventListener: (_event: string, run: () => Promise<void>) => click.push(run) };
+  const copied: string[] = [];
+  let clipboard: unknown = { writeText: async (text: string) => { copied.push(text); } };
+  (globalThis as any).window = { location: { origin: API, href } };
+  (globalThis as any).document = { getElementById: (id: string) => fixture.shown.at(-1)?.html.includes(`id="${id}"`) ? button : null };
+  const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator")!;
+  Object.defineProperty(globalThis, "navigator", { configurable: true, get: () => ({ clipboard }) });
+  t.after(() => { delete (globalThis as any).document; Object.defineProperty(globalThis, "navigator", navigatorBefore); });
+
+  await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  const help = fixture.shown.at(-1)?.html ?? "";
+  assert.ok(help.includes(`<code>${API}/inspect.html?token=${RECIPIENT}&amp;note=&quot;&lt;b&gt;&quot;</code>`));
+  assert.match(help, /wallet app.s browser/);
+  assert.match(help, /Nothing was charged/);
+  await click[0]();
+  assert.deepEqual(copied, [href]);
+  assert.equal(button.textContent, "Address copied");
+  clipboard = undefined;
+  await click[0]();
+  assert.match(button.textContent, /Select the address/);
 });
 
 test("a purchased inspection returns structured data and identifies both payment requests", async () => {

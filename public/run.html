@@ -5,18 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AgentToll — illustrative replay, start to finish</title>
 <meta name="description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
+<link rel="canonical" href="https://agenttoll.app/run">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AgentToll">
 <meta property="og:title" content="AgentToll — illustrative replay, start to finish">
 <meta property="og:description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
 <meta property="og:url" content="https://agenttoll.app/run">
 <meta property="og:image" content="https://agenttoll.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AgentToll — illustrative replay, start to finish">
 <meta name="twitter:description" content="A static, illustrative replay of two AgentToll calls on Base with wallet addresses and transaction IDs redacted.">
 <meta name="twitter:image" content="https://agenttoll.app/og.png">
-<link rel="canonical" href="https://agenttoll.app/run">
 <link rel="icon" href="/icon.png" type="image/png">
+<style>
+/* Shared navigation, controls and feedback for the public product pages. */
+:root{--bg:#070B14;--surface:#0E1524;--surface-2:#131C2E;--text:#EAF0FA;--muted:#A4B1C8;--line:#2C3A52;--blue:#0052FF;--blue-soft:#9AB9FF;--amber:#F1C574;--red:#FFA0A0;--green:#91D8BE;--sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;--mono:"Cascadia Code",Consolas,ui-monospace,monospace}
+html{scroll-padding-top:24px}body{font-family:var(--sans)}.wrap{width:min(1200px,100% - 64px)}
+.site-header{position:relative;z-index:40;border-bottom:1px solid var(--line);background:var(--bg)}
+.site-header .site-navigation{position:static;display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:80px;width:min(1200px,100% - 64px);margin:auto;padding:0;border:0;background:none}
+.site-brand{display:inline-flex;align-items:center;gap:11px;min-height:48px;font-size:18px;font-weight:750;letter-spacing:-.03em;text-decoration:none;color:var(--text)}
+.site-brand svg{width:32px;height:32px;flex-shrink:0}
+.site-links{display:flex;align-items:center;gap:8px}
+.site-links a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;color:var(--muted);font-size:14px;text-decoration:none;border:1px solid transparent;border-radius:8px;white-space:nowrap}
+.site-links a:hover{color:var(--text);background:var(--surface)}
+.site-links a[aria-current=page]{color:var(--text);background:var(--surface-2);border-color:var(--line)}
+.button,.btn{min-height:48px;border-radius:9px;font-family:var(--sans);font-size:15px;font-weight:650;padding:11px 19px;transition:background .16s ease,border-color .16s ease}
+.button.secondary,.btn-ghost{background:var(--surface-2);border-color:#465976;color:var(--text)}
+.button.secondary:hover,.btn-ghost:hover{border-color:var(--blue-soft);background:#1B2A44}
+.button.primary,.btn-primary{color:white;background:var(--blue)}
+.button:active:not(:disabled),.btn:active{filter:brightness(.9)}
+.text-button{font-size:14px;min-height:44px;padding-block:8px;text-align:left}
+.status:not(:empty){padding:16px 18px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font-size:14px;line-height:1.65}
+.status[data-tone=err]:not(:empty){border-color:#79404A;background:#301D27;color:var(--red)}
+.status[data-tone=ok]:not(:empty){border-color:#315B50;background:#142922;color:var(--green)}
+.status[data-tone=wait]:not(:empty){border-color:#41649B;background:#111E34;color:var(--blue-soft)}
+.notice,.shared-notice{font-size:14px;line-height:1.65}
+.input-help,.price-note,.example-note,.small-note,.keep-report{font-size:14px}
+:focus-visible{outline:3px solid #B9CFFF;outline-offset:4px}
+button,input,select,textarea,a,summary{touch-action:manipulation}
+.report-header h2{font-family:var(--sans)}
+.site-footer{font-size:14px}.site-footer a{display:inline-block;min-height:44px;padding-block:9px}
+@media(max-width:720px){.wrap{width:calc(100% - 40px)}.site-header .site-navigation{width:calc(100% - 40px);gap:8px;min-height:72px;flex-wrap:wrap;padding-block:10px}.site-brand{font-size:16px}.site-brand svg{width:28px;height:28px}.site-links{gap:2px}.site-links a{font-size:13px;padding:8px}.site-links .site-explore{display:none}}
+@media(max-width:400px){.site-header .site-navigation{width:calc(100% - 32px)}.site-links a{font-size:12px;padding-inline:6px}.site-brand{gap:7px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style>
 <style>
   :root {
     --ground: #F6F7F9;
@@ -25,15 +59,9 @@
     --terminal-text: #C9D2E0;
     --ink: #12161F;
     --ink-soft: #59637A;
-    --ink-faint: #8B93A6;
     --rule: #E1E5EC;
     --accent: #0B4CE0;
-    --accent-soft: #E8EEFD;
-    --pass: #0E7C5A;
-    --warn: #9A6206;
-    --fail: #C0342B;
-    --unknown: #6B7386;
-    --term-dim: #5C6883;
+    --term-dim: #8D99B4;
     --term-bright: #F2F5FA;
     --term-accent: #6BA5FF;
     --shadow: 0 1px 2px rgba(18,22,31,.05), 0 12px 32px -12px rgba(18,22,31,.18);
@@ -46,57 +74,16 @@
       --terminal-text: #C3CDDC;
       --ink: #E8ECF3;
       --ink-soft: #98A2B6;
-      --ink-faint: #6B7488;
       --rule: #222936;
       --accent: #7AAAFF;
-      --accent-soft: #142138;
-      --pass: #3FBF8F;
-      --warn: #D9A02B;
-      --fail: #F0776C;
-      --unknown: #7C859A;
       --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px -12px rgba(0,0,0,.7);
     }
-  }
-  :root[data-theme="dark"] {
-    --ground: #0A0D13;
-    --panel: #12171F;
-    --terminal: #05070B;
-    --terminal-text: #C3CDDC;
-    --ink: #E8ECF3;
-    --ink-soft: #98A2B6;
-    --ink-faint: #6B7488;
-    --rule: #222936;
-    --accent: #7AAAFF;
-    --accent-soft: #142138;
-    --pass: #3FBF8F;
-    --warn: #D9A02B;
-    --fail: #F0776C;
-    --unknown: #7C859A;
-    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 32px -12px rgba(0,0,0,.7);
-  }
-  :root[data-theme="light"] {
-    --ground: #F6F7F9;
-    --panel: #FFFFFF;
-    --terminal: #0C1017;
-    --terminal-text: #C9D2E0;
-    --ink: #12161F;
-    --ink-soft: #59637A;
-    --ink-faint: #8B93A6;
-    --rule: #E1E5EC;
-    --accent: #0B4CE0;
-    --accent-soft: #E8EEFD;
-    --pass: #0E7C5A;
-    --warn: #9A6206;
-    --fail: #C0342B;
-    --unknown: #6B7386;
-    --shadow: 0 1px 2px rgba(18,22,31,.05), 0 12px 32px -12px rgba(18,22,31,.18);
   }
 
   * { box-sizing: border-box; }
 
   body {
     margin: 0;
-    padding: clamp(20px, 5vw, 56px) clamp(16px, 4vw, 32px) 64px;
     background: var(--ground);
     color: var(--ink);
     font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -105,14 +92,14 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  .wrap { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  main { max-width: 924px; margin: 0 auto; padding: clamp(20px, 5vw, 56px) clamp(16px, 4vw, 32px) 28px; display: flex; flex-direction: column; gap: 28px; }
 
   /* ---- masthead ---- */
   .eyebrow {
     font-size: 11px;
     letter-spacing: .16em;
     text-transform: uppercase;
-    color: var(--ink-faint);
+    color: var(--ink-soft);
     font-weight: 600;
     margin: 0 0 10px;
   }
@@ -166,7 +153,7 @@
     font-size: 13.5px;
   }
   .row dt {
-    color: var(--ink-faint);
+    color: var(--ink-soft);
     font-size: 11px;
     letter-spacing: .1em;
     text-transform: uppercase;
@@ -179,11 +166,13 @@
     word-break: break-all;
   }
   .row dd .label {
+    white-space: nowrap;
     font-family: inherit;
     color: var(--ink-soft);
     font-size: 12.5px;
   }
   a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+  .site-header a:focus-visible { outline-color: #B9CFFF; }
   a:focus-visible, button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -231,7 +220,8 @@
   pre.screen {
     margin: 0;
     padding: 22px clamp(14px, 3vw, 26px) 30px;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
     font-size: clamp(11px, 1.65vw, 13.5px);
     line-height: 1.72;
@@ -239,8 +229,13 @@
     min-height: 60vh;
     tab-size: 2;
   }
-  pre.screen b { font-weight: 700; color: var(--term-bright); }
-  .l-rule   { color: #29323F; }
+  /* Wrapped text continues under the words it belongs to, not under the indent. */
+  .line     { display: inline-block; width: 100%; max-width: 70ch; padding-left: 2ch; text-indent: -2ch; }
+  .l-pass, .l-warn, .l-fail, .l-unknown { max-width: none; padding-left: 6ch; text-indent: -6ch; }
+  @media (min-width: 700px) {
+    .l-pass, .l-warn, .l-fail, .l-unknown { padding-left: 29ch; text-indent: -29ch; }
+  }
+  .l-rule   { border-top: 1px solid #29323F; vertical-align: middle; }
   .l-beat   { color: var(--term-bright); font-weight: 700; }
   .l-note   { color: var(--term-dim); font-style: italic; }
   .l-key    { color: var(--term-bright); }
@@ -276,22 +271,23 @@
     font-size: 12px;
     letter-spacing: .14em;
     text-transform: uppercase;
-    color: var(--ink-faint);
+    color: var(--ink-soft);
     font-weight: 700;
   }
   .after p { margin: 0; color: var(--ink-soft); font-size: 14.5px; max-width: 68ch; }
   .after strong { color: var(--ink); font-weight: 620; }
   footer {
-    color: var(--ink-faint);
+    padding: 0 16px 64px;
+    color: var(--ink-soft);
     font-size: 12.5px;
     text-align: center;
-    padding-top: 6px;
   }
 </style>
 
 </head>
 <body>
-<div class="wrap">
+<header class="site-header"><nav class="site-navigation" aria-label="Main"><a class="site-brand" href="/" aria-label="AgentToll home"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#0052FF"/><path d="M149 378V167h214v211" fill="none" stroke="white" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="330" r="42" fill="none" stroke="white" stroke-width="18"/><circle cx="256" cy="330" r="14" fill="white"/></svg>AgentToll</a><div class="site-links"><a href="/#tools" class="site-explore">Explore</a><a href="/inspect.html">Inspect</a><a href="/research.html">My research</a><a href="/#try">API</a></div></nav></header>
+<main>
   <header>
     <p class="eyebrow">Product demo · static replay</p>
     <h1>Two paid AgentToll calls, start to finish.</h1>
@@ -362,12 +358,12 @@
       <a href="https://github.com/tevfikefeaydin/agenttoll/tree/main/data/scout" target="_blank" rel="noopener">data/scout</a> and compare changes in Git history.
     </p>
   </section>
+</main>
 
-  <footer>
-    21 paid endpoints · $0.001–$0.008 a call · USDC on Base via x402 · MIT ·
-    <a href="https://agenttoll.app" target="_blank" rel="noopener">agenttoll.app</a>
-  </footer>
-</div>
+<footer>
+  21 paid endpoints · $0.001–$0.008 a call · USDC on Base via x402 · MIT ·
+  <a href="https://agenttoll.app">agenttoll.app</a>
+</footer>
 
 <script src="/run.js"></script>
 </body>

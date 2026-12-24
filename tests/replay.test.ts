@@ -15,6 +15,15 @@ test("static replay omits wallet and transaction identifiers", () => {
   }
 });
 
+test("replay shows complete findings that wrap on a phone", () => {
+  for (const finding of ["Static analysis found no trap, but a live buy/sell could not be simulated",
+    "either too new to be indexed or was deployed at genesis", "its behaviour cannot be audited"]) {
+    assert.ok(script.includes(finding + '"'), finding);
+  }
+  assert.match(html, /pre\.screen \{[^}]*white-space: pre-wrap;/);
+  assert.match(html, /<header class="site-header"[\s\S]*<main>[\s\S]*<h1/);
+});
+
 test("replay supports reduced motion, restart, pause, resume and show all", () => {
   const clicks = new Map<string, () => void>();
   const links = new Set<string>();
@@ -22,11 +31,13 @@ test("replay supports reduced motion, restart, pause, resume and show all", () =
     this.textContent += node.textContent;
   } };
   const toggle = { textContent: "" };
+  const restart = { hidden: false };
+  const newTabs = new Set<string>();
   const document = {
     getElementById(id: string) {
       assert.ok(html.includes('id="' + id + '"'));
       if (id === "screen") return screen;
-      return Object.assign(id === "toggle" ? toggle : {}, {
+      return Object.assign(id === "toggle" ? toggle : id === "restart" ? restart : {}, {
         addEventListener(event: string, callback: () => void) {
           assert.equal(event, "click");
           clicks.set(id, callback);
@@ -36,7 +47,10 @@ test("replay supports reduced motion, restart, pause, resume and show all", () =
     createTextNode: (textContent: string) => ({ textContent }),
     createElement: () => ({
       textContent: "", remove() {},
-      appendChild(node: { href?: string }) { if (node.href) links.add(node.href); },
+      appendChild(node: { href?: string; target?: string }) {
+        if (node.href) links.add(node.href);
+        if (node.href && node.target === "_blank") newTabs.add(node.href);
+      },
     }),
   };
   runInNewContext(script, {
@@ -47,7 +61,12 @@ test("replay supports reduced motion, restart, pause, resume and show all", () =
   assert.ok(full.includes("HTTP 402") && full.includes("HTTP 200") && full.includes("HIGH-RISK"));
   assert.equal(links.size, 2);
   for (const link of links) assert.ok(link.startsWith("https://") && html.includes('href="' + link + '"'));
+  assert.deepEqual([...newTabs], [...links].filter(link => link !== "https://agenttoll.app"));
+  // When it ends, "Replay" already starts over, so a second button would do the same.
+  assert.equal(toggle.textContent, "Replay");
+  assert.equal(restart.hidden, true);
   clicks.get("restart")!();
+  assert.equal(restart.hidden, false);
   assert.ok(screen.textContent.length < full.length);
   clicks.get("toggle")!();
   assert.equal(toggle.textContent, "Play");
@@ -55,5 +74,6 @@ test("replay supports reduced motion, restart, pause, resume and show all", () =
   assert.equal(toggle.textContent, "Pause");
   clicks.get("skip")!();
   assert.equal(toggle.textContent, "Replay");
+  assert.equal(restart.hidden, true);
   assert.ok(screen.textContent === full);
 });

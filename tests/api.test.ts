@@ -64,6 +64,26 @@ test('API integration: payment headers, discovery network, errors and normalized
     }
   });
 
+  await t.test('pages open without .html and unknown addresses get a page that leads home', async () => {
+    for (const page of ['/inspect', '/research', '/shared-report', '/base-scout', '/watch-radar', '/run', '/terms', '/privacy']) {
+      const [short, full] = await Promise.all([nativeFetch(base + page), nativeFetch(base + page + '.html')]);
+      assert.equal(short.status, 200, page);
+      assert.match(short.headers.get('content-type') ?? '', /text\/html/);
+      assert.equal(await short.text(), await full.text(), page);
+    }
+    for (const init of [{}, { headers: { Range: 'bytes=0-10' } }]) {
+      const missing = await nativeFetch(base + '/no-such-page', init);
+      assert.equal(missing.status, 404);
+      assert.match(missing.headers.get('content-type') ?? '', /text\/html/);
+      const body = await missing.text();
+      assert.match(body, /<h1>Page not found<\/h1>/);
+      assert.match(body, /href="\/">Go to the home page/);
+      assert.match(body, /<meta name="robots" content="noindex">/);
+    }
+    assert.equal((await nativeFetch(base + '/no-such-page', { method: 'HEAD' })).status, 404);
+    assert.doesNotMatch(await (await nativeFetch(base + '/no-such-page', { method: 'POST' })).text(), /Page not found/);
+  });
+
   await t.test('cross-origin v2 signatures and receipt headers are allowed', async () => {
     const res = await nativeFetch(base + '/api/gas', { method: 'OPTIONS', headers: {
       Origin: 'https://client.example', 'Access-Control-Request-Method': 'GET', 'Access-Control-Request-Headers': 'payment-signature',

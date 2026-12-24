@@ -219,6 +219,7 @@ test('sequential payment retains the first receipt and stops when the next walle
   const result = await pending;
   assert.equal(result.completed, 1);
   assert.equal(result.stopReason, 'failed');
+  assert.match(result.error ?? '', /not signed, so nothing was charged for it/);
   assert.deepEqual(received, [SAFETY]);
   assert.equal(result.results[0].outcome.transaction, receipt);
   assert.equal(f.payments.length, 2);

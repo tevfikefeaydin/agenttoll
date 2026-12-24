@@ -6,18 +6,6 @@
 <title>AgentToll — Your gateway to Base</title>
 <meta name="description" content="Explore Base with onchain data for people and AI agents. Discover tokens, inspect risk evidence, and pay per request in USDC. Start with a free recorded example.">
 
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="AgentToll">
-<meta property="og:title" content="AgentToll — Your gateway to Base">
-<meta property="og:description" content="Explore Base with onchain data for people and AI agents. Discover tokens, inspect risk evidence, and pay per request in USDC. Start with a free recorded example.">
-<meta property="og:url" content="https://agenttoll.app/">
-<meta property="og:image" content="https://agenttoll.app/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="AgentToll — Your gateway to Base">
-<meta name="twitter:description" content="Explore Base with onchain data for people and AI agents. Discover tokens, inspect risk evidence, and pay per request in USDC. Start with a free recorded example.">
-<meta name="twitter:image" content="https://agenttoll.app/og.png">
 <link rel="canonical" href="https://agenttoll.app/">
 <link rel="icon" href="/icon.png" type="image/png">
 <script type="application/ld+json">
@@ -67,9 +55,9 @@
       <h1>Your gateway<br>to Base.</h1>
       <p class="welcome-lead">Discover tokens, review the evidence and explore onchain activity. Use the tools in your browser, or connect your AI agent.</p>
       <div class="cta"><a class="btn btn-primary" href="#tools">Explore the tools</a><a class="btn btn-ghost" href="/inspect.html#example-report">View free example</a></div>
-      <p class="welcome-note">Start without a wallet. Pay only when you choose a priced request.</p>
+      <p class="welcome-note">Start without a wallet. A token report costs @@INSPECTION_PRICE@@ USDC.</p>
     </div>
-    <div class="welcome-bottom"><p>Built on Base <span>USDC payments</span><span>No account required</span></p><button id="hero-motion" class="motion-button" type="button" hidden>Pause animation</button></div>
+    <div class="welcome-bottom"><p>Built on Base <span>$0.001–$0.008 per request in USDC</span><span>No account required</span></p><button id="hero-motion" class="motion-button" type="button" hidden>Pause animation</button></div>
   </div>
 </header>
 
@@ -145,19 +133,19 @@
         <button id="demo-acknowledge" class="btn btn-ghost" type="button" aria-describedby="demo-out" hidden>I’ve checked my wallet and receipt</button>
       </div>
       <div id="demo-out" role="status" aria-live="polite" aria-atomic="true" hidden></div>
-      <p class="demo-foot">Checking this quote is free. A paid request needs a browser wallet with at least @@FRESH_PRICE@@ USDC on Base and your approval.</p>
+      <p class="demo-foot">Checking this quote is free. A paid request needs a browser wallet with at least @@FRESH_PRICE@@ USDC on Base and your approval. On a phone, open this page in your wallet app’s browser.</p>
     </div>
 
     <p class="run-link">
-      <a href="/run">Watch a full run that was already paid for →</a>
-      <span>A pool eight seconds old, a verdict on its token, and both settlement
-        transactions linked so you can check them.</span>
+      <a href="/run">Watch an illustrative replay of two paid calls →</a>
+      <span>A new pool, a check on its token, and what each call cost. Wallets and
+        transaction IDs are redacted.</span>
     </p>
 
     <noscript><p class="demo-foot">Enable JavaScript to request a live API quote. You can still read the prices and open the free recorded report.</p></noscript>
     <div class="two" style="margin-top:34px;">
       <div>
-<pre><span class="c"># free — status, catalog, and a sample of every shape</span>
+<pre tabindex="0" role="region" aria-label="Free and unpaid curl requests"><span class="c"># free — status, catalog, and a sample of every shape</span>
 curl https://agenttoll.app/api/health
 curl https://agenttoll.app/api/catalog
 curl https://agenttoll.app/api/demo
@@ -172,7 +160,7 @@ curl -i https://agenttoll.app/api/base/fresh
     so no second fetch is needed</span></pre>
       </div>
       <div>
-<pre><span class="c">// In the cloned repository: npm install &amp;&amp; npm run build</span>
+<pre tabindex="0" role="region" aria-label="Price quote in TypeScript"><span class="c">// In the cloned repository: npm install &amp;&amp; npm run build</span>
 <span class="k">import</span> { createPaymentClient }
   <span class="k">from</span> <span class="s">"./dist/payment-policy.js"</span>;
 
@@ -195,7 +183,7 @@ console.log(<span class="k">await</span> client.getPaymentQuote(
     <p class="sub">Base onchain data first — gas, any token by contract address, wallet
       portfolios, address analytics, DEX pools and a spam-filtered new-token radar — plus
       market and Turkish-lira feeds.</p>
-    <details class="catalog-details"><summary>View 21 paid endpoints and free routes</summary>
+    <details id="endpoint-prices" class="catalog-details"><summary>View 21 paid endpoints and free routes</summary>
     <div class="table-wrap">
       <div class="scroll-x" tabindex="0" role="region" aria-label="API endpoint prices; scroll horizontally on small screens">
       <table>
@@ -249,7 +237,7 @@ console.log(<span class="k">await</span> client.getPaymentQuote(
       deduplicate transaction hashes. Radar coverage is partial; the price watch
       checks a threshold and has no cursor.</p>
     <div >
-<pre><span class="c"># inspect the quote — no wallet or payment</span>
+<pre tabindex="0" role="region" aria-label="Watch Radar curl request"><span class="c"># inspect the quote — no wallet or payment</span>
 curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
 <span class="y">HTTP/1.1 402 Payment Required</span>
 
@@ -292,7 +280,7 @@ curl -i <span class="s">"https://agenttoll.app/api/watch/radar"</span>
     <p class="sub">Install <a href="https://www.npmjs.com/package/@tevfikefenew/agenttoll-mcp/v/0.14.2"><code>@tevfikefenew/agenttoll-mcp@0.14.2</code></a> with the configuration below, then call <code>get_payment_quote</code> for a free quote.</p>
     <div class="two">
       <div >
-<pre>{
+<pre tabindex="0" role="region" aria-label="MCP client configuration">{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"agenttoll"</span>: {
       <span class="s">"command"</span>: <span class="s">"npx"</span>,

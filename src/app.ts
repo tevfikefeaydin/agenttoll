@@ -586,7 +586,14 @@ app.use((req, res, next) => {
   res.status(404).json({ error: 'API endpoint not found', code: 'NOT_FOUND', retryable: false,
     retryAfter: null, requestId: res.getHeader('X-Request-Id') });
 });
-app.use(express.static(path.join(__dirname, "..", "public")));
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
+// /inspect opens inspect.html, so an address typed without .html still works.
+app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  // Without this, a Range header would turn the 404 into a 206.
+  res.status(404).sendFile("404.html", { root: PUBLIC_DIR, acceptRanges: false });
+});
 
 app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(error);

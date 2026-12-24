@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 async function loadDemo(quoteRecipient: string, setup: {
   pay?: () => Promise<unknown>;
   lazy?: boolean;
+  price?: () => Response;
 } = {}) {
   const receiver = '0x1111111111111111111111111111111111111111';
   const listeners = new Map<string, () => Promise<void>>();
@@ -28,6 +29,7 @@ async function loadDemo(quoteRecipient: string, setup: {
     fetch: async (url: string) => {
       if (url === '/api/base/fresh') {
         quoteRequests++;
+        if (setup.price) return setup.price();
         return new Response(null, { status: 402, headers: { 'payment-required': btoa(JSON.stringify(quote)) } });
       }
       return Response.json(url.includes('agent-card') ? { identity: { payTo: receiver }, interfaces: { http: { payment: { network: 'eip155:84532' } } } } : {});
@@ -59,6 +61,53 @@ test('browser demo does not enable payment for a quote that disagrees with deplo
   const demo = await loadDemo('0x2222222222222222222222222222222222222222');
   assert.equal(demo.elements.get('demo-pay')!.hidden, true);
   assert.match(demo.elements.get('demo-out')!.innerHTML, /recipient|configuration/i);
+});
+
+for (const [name, price, wording] of [
+  ['a lost connection', () => { throw new TypeError('Failed to fetch'); }, /could not be reached\. Check your internet connection\./],
+  ['a server error', () => new Response('<html>Bad gateway</html>', { status: 502 }), /temporarily unavailable \(HTTP 502\)/],
+  ['the request limit', () => new Response(null, { status: 429 }), /Too many requests/],
+] as const) {
+  test(`homepage explains ${name} in plain words and offers the next step`, async () => {
+    const demo = await loadDemo('0x1111111111111111111111111111111111111111', { price });
+    const message = demo.elements.get('demo-out')!.innerHTML;
+    assert.match(message, wording);
+    assert.match(message, /No payment was requested\. Press “Check fresh-pool price” to try again\./);
+    assert.equal(demo.elements.get('demo-pay')!.hidden, true);
+    assert.equal(demo.elements.get('demo-quote')!.disabled, false);
+  });
+}
+
+test('homepage opens the folded price list for its own links and for a shared #endpoints address', () => {
+  for (const hash of ['', '#endpoints']) {
+    const prices = { open: false };
+    const clicks: (() => void)[] = [];
+    runInNewContext(readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), {
+      fetch: async () => Response.json({}),
+      document: {
+        getElementById: (id: string) => id === 'endpoint-prices' ? prices : null,
+        querySelectorAll: (selector: string) => selector === 'a[href="#endpoints"]' ? [{ addEventListener: (_event: string, open: () => void) => clicks.push(open) }] : [],
+      },
+      location: { hash }, window: {}, matchMedia: () => ({ matches: true }), navigator: {}, innerWidth: 400,
+      setTimeout, atob, AbortSignal,
+    });
+    assert.equal(prices.open, hash === '#endpoints');
+    clicks[0]();
+    assert.equal(prices.open, true);
+  }
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(page, /<details id="endpoint-prices"/);
+  assert.match(page, /href="#endpoints"/);
+});
+
+test('homepage names the prices before the first section and lets the keyboard scroll its code boxes', () => {
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const opening = page.slice(page.indexOf('<main'), page.indexOf('</section>', page.indexOf('<main')));
+  assert.match(opening, /A token report costs 0\.003 USDC\./);
+  assert.match(opening, /\$0\.001–\$0\.008 per request in USDC/);
+  const boxes = page.match(/<pre\b[^>]*>/g) ?? [];
+  assert.equal(boxes.length, 4);
+  for (const box of boxes) assert.match(box, /tabindex="0" role="region" aria-label="[^"]+"/);
 });
 
 test('homepage blocks quotes and payments after an uncertain authorization until wallet acknowledgement and a new quote', async () => {
@@ -154,6 +203,7 @@ test('a failed payment library load permits a fresh quote without requiring a wa
   assert.equal(demo.elements.get('demo-acknowledge')!.hidden, true);
   assert.equal(demo.elements.get('demo-pay')!.hidden, true);
   assert.match(demo.elements.get('demo-out')!.innerHTML, /load the payment library/i);
+  assert.match(demo.elements.get('demo-out')!.innerHTML, /Nothing was charged\./);
 });
 
 test('homepage statistics separate operator transfers and show incomplete coverage', async () => {

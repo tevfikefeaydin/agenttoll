@@ -256,7 +256,7 @@ export class ResearchPayments {
           return finish('uncertain', 'The payment returned an unrecognized outcome. Check your wallet before paying again.');
         }
         if (outcome.status === 'failed') {
-          if (outcome.authorizationPossible === false) return finish('failed', 'The request stopped before a payment authorization completed.');
+          if (outcome.authorizationPossible === false) return finish('failed', 'The request that stopped was not signed, so nothing was charged for it.');
           this.#blocked = true;
           return finish('uncertain', 'A payment authorization may still be valid. Check your wallet and receipt before paying again.');
         }
