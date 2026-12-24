@@ -54,7 +54,7 @@ export async function getPrice(symbol: string): Promise<Price> {
   const ticker = SYMBOL_MAP[key] ? key.toUpperCase() : TICKER_BY_ID[id];
 
   const price = await cached(`price:${id}`, 30_000, () =>
-    fromSources<Price>(`price ${key}`, [
+    fromSources<Price>("price", [
       { name: "coingecko", load: () => fromCoinGecko(key, id) },
       // The exchange fallbacks only work for assets with a listed pair.
       ...(ticker

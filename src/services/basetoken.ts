@@ -22,7 +22,7 @@ export async function getBaseTokenPrice(address: string) {
   }
   const addr = address.toLowerCase();
   return cached(`basetoken:${addr}`, 30_000, () =>
-    fromSources<TokenPrice>(`base token ${addr}`, [
+    fromSources<TokenPrice>("base token", [
       { name: "geckoterminal", load: () => fromGeckoTerminal(addr) },
       { name: "dexscreener", load: () => fromDexScreener(addr) },
     ]),

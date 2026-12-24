@@ -27,7 +27,7 @@
 <div class="wrap">
   <p class="meta"><a href="/">← AgentToll</a></p>
   <h1>Privacy</h1>
-  <p class="meta">Last updated 15 September 2026</p>
+  <p class="meta">Last updated 24 December 2026</p>
 
   <p>AgentToll has <strong>no accounts, no API keys and no sessions</strong>, so there is very
   little about you for us to hold in the first place. This page describes exactly what exists.</p>
@@ -71,7 +71,7 @@
       traffic. An optional private usage archive retains allowlisted request and payment
       evidence for up to 30 days after collection, including verified public payer addresses
       and settlement hashes. It excludes raw log payloads and signatures, hashes request IDs,
-      and is bounded to 50,000 records and 20 MB of state. Expiry runs during successful
+      and is bounded to 500,000 records and 384 MB of state. Expiry runs during successful
       collection; a stopped collector retains its last archive until it is restarted or removed.
       Operational reports may preserve selected diagnostic records while a fault
       is investigated. Hosting/network providers can maintain separate operational logs.</li>
@@ -98,7 +98,7 @@
   <h2>Third parties</h2>
   <p>The canonical website and API are hosted on Hetzner; Vercel is retained as a deployment
   fallback. Coinbase's CDP x402 facilitator verifies and settles payments and receives their
-  authorization data. Endpoint data comes from sources including CoinGecko, GeckoTerminal,
+  authorization data and the requested API address, including any wallet, token or name in it. Endpoint data comes from sources including CoinGecko, GeckoTerminal,
   DexScreener, Blockscout, alternative.me, GitHub and Base RPC. Those data providers receive our
   server's queries, including requested public token/address identifiers where needed.</p>
 

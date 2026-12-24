@@ -11,13 +11,18 @@ export interface Source<T> {
   load: () => Promise<T>;
 }
 
+// A message may quote the request back. Keep the status or reason, not addresses, URLs or payloads.
+const failureText = (error: unknown) => String((error as Error)?.message ?? error)
+  .replace(/(https?:\/\/[^\s/?#]+)\S*/gi, "$1").replace(/0x[0-9a-f]{8,}/gi, "0x…").replace(/[{\[].*$/s, "").slice(0, 120).trim();
+
+/** `label` goes to the logs: name the data, never the wallet, token or symbol that was asked for. */
 export async function fromSources<T>(label: string, sources: Source<T>[]): Promise<T> {
   const failures: string[] = [];
   for (const source of sources) {
     try {
       return await source.load();
     } catch (err) {
-      failures.push(`${source.name}: ${(err as Error).message}`);
+      failures.push(`${source.name}: ${failureText(err)}`);
     }
   }
   // Only reached when every source failed; the detail helps us fix it fast.

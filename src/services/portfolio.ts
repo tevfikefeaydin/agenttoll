@@ -277,7 +277,7 @@ export async function getPortfolio(
     const [balanceHex, eth, tokens, basename] = await Promise.all([
       baseRpc<string>("eth_getBalance", [addr, "latest"]),
       getPrice("eth"),
-      fromSources<Holdings>(`portfolio ${addr}`, [
+      fromSources<Holdings>("portfolio", [
         { name: "blockscout", load: () => fromBlockscout(addr) },
         { name: "multicall3", load: () => fromChain(addr) },
       ]),
