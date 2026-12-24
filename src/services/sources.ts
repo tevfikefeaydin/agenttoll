@@ -1,3 +1,4 @@
+import { requestContext } from "../request-context.js";
 import { fetchWithTimeout } from "./cache.js";
 
 /**
@@ -80,22 +81,40 @@ const BASE_RPCS = [
   "https://base.meowrpc.com",
 ];
 
-export async function baseRpc<T>(method: string, params: unknown[] = []): Promise<T> {
+// A host that timed out is asked last for a minute, so one that hangs costs a
+// request its wait once instead of on every read.
+const HOST_REST_MS = 60_000;
+const restingUntil = new Map<string, number>();
+
+/** `check` throws on an answer the caller cannot use, which moves on to the next host. */
+export async function baseRpc<T>(method: string, params: unknown[] = [], check?: (result: T) => void): Promise<T> {
+  const resting = (url: string) => Number((restingUntil.get(url) ?? 0) > Date.now());
+  // Only log reads scan enough blocks to need a long wait.
+  const limitMs = method === "eth_getLogs" ? 8_000 : 3_000;
   return fromSources<T>(
     `base rpc ${method}`,
-    BASE_RPCS.map((url) => ({
+    [...BASE_RPCS].sort((a, b) => resting(a) - resting(b)).map((url) => ({
       name: new URL(url).host,
       load: async () => {
-        const res = await fetchWithTimeout(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { result?: T; error?: { message: string } };
-        if (json.error) throw new Error(json.error.message);
-        if (json.result === undefined) throw new Error("empty result");
-        return json.result;
+        try {
+          const res = await fetchWithTimeout(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          }, limitMs);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = (await res.json()) as { result?: T; error?: { message: string } };
+          if (json.error) throw new Error(json.error.message);
+          if (json.result === undefined) throw new Error("empty result");
+          check?.(json.result);
+          return json.result;
+        } catch (error) {
+          // Running out of the request's own time says nothing about the host.
+          if ((error as Error).name === "TimeoutError" && !requestContext.getStore()?.signal.aborted) {
+            restingUntil.set(url, Date.now() + HOST_REST_MS);
+          }
+          throw error;
+        }
       },
     })),
   );

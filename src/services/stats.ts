@@ -123,7 +123,7 @@ const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a
 // a third public fallback and accepts at most 1,000 blocks per log request.
 const CHUNK = 2_000; // initial range; HTTP 413 responses are bisected per provider
 const LANES = 3; // measured: three concurrent getLogs are clean, six draw 429s
-const MAX_CHUNKS = 90; // ~4 days of catching up on a stale baseline
+const MAX_CHUNKS = 900; // ~4 days of 0.2s blocks; the time budget usually ends a scan first
 const SCAN_BUDGET_MS = 9_000; // stay under the platform's own request timeout
 
 const hex = (n: number) => `0x${n.toString(16)}`;
@@ -324,7 +324,7 @@ async function chainTally(payTo: string, network: StatsNetwork, signal: AbortSig
       stopped = "budget";
       break;
     }
-    // At 2,000 blocks a request, a day of drift is twenty-odd calls, so they go
+    // At 2,000 blocks a request, a day of drift is two hundred-odd calls, so they go
     // out in small parallel lanes. The whole lane has to land before
     // scannedThrough moves: counting a later chunk while an earlier one is
     // still missing would leave a hole nothing downstream could see.

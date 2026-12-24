@@ -8,9 +8,8 @@ const MODIFY_LIQUIDITY = parseAbiItem("event ModifyLiquidity(bytes32 indexed id,
 const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}` as `0x${string}`;
 const hash = (n: number) => `0x${n.toString(16).padStart(64, "0")}` as `0x${string}`;
 const ZERO = address(0);
-const HEAD = 2_000;
-const HEAD_TIME = Date.parse("2026-09-30T12:00:00Z");
-let clock = Date.now();
+const HEAD = 100_000;
+let clock = Date.parse("2026-09-30T12:00:00Z");
 
 function initialize(n: number, block = HEAD, hook = ZERO) {
   return {
@@ -30,25 +29,31 @@ function liquidity(n: number, block = HEAD) {
   };
 }
 
-function mockChain(t: TestContext, created: ReturnType<typeof initialize>[], modified: ReturnType<typeof liquidity>[] = []) {
+/** A chain whose head was mined just now. Returns the size of every log range read. */
+function mockChain(t: TestContext, created: ReturnType<typeof initialize>[], modified: ReturnType<typeof liquidity>[] = [], blockSeconds = 0.2) {
   clock += 31_000;
   t.mock.method(Date, "now", () => clock);
+  const ranges: number[] = [];
   t.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
     let result: unknown;
-    if (request.method === "eth_blockNumber") result = `0x${HEAD.toString(16)}`;
-    else if (request.method === "eth_getBlockByNumber") result = { timestamp: `0x${(HEAD_TIME / 1000).toString(16)}` };
-    else if (request.method === "eth_getTransactionByHash") result = { from: address(99) };
+    if (request.method === "eth_getBlockByNumber") {
+      const number = request.params[0] === "latest" ? HEAD : Number(request.params[0]);
+      const time = Math.floor(clock / 1000 - (HEAD - number) * blockSeconds);
+      result = { number: `0x${number.toString(16)}`, timestamp: `0x${time.toString(16)}` };
+    } else if (request.method === "eth_getTransactionByHash") result = { from: address(99) };
     else if (request.method === "eth_getLogs") {
       const query = request.params[0];
       // The provider advances to HEAD + 1 after the head was captured. A
       // request for latest would expose both newer pools and newer funding.
-      const upper = query.toBlock === "latest" ? HEAD + 1 : Number(BigInt(query.toBlock));
+      const upper = query.toBlock === "latest" ? HEAD + 1 : Number(query.toBlock);
       const logs = query.topics[0] === encodeEventTopics({ abi: [INITIALIZE], eventName: "Initialize" })[0] ? created : modified;
-      result = logs.filter(log => Number(BigInt(log.blockNumber)) <= upper);
+      result = logs.filter(log => Number(log.blockNumber) >= Number(query.fromBlock) && Number(log.blockNumber) <= upper);
+      ranges.push(upper - Number(query.fromBlock) + 1);
     } else throw new Error(`Unexpected RPC method: ${request.method}`);
     return Response.json({ jsonrpc: "2.0", id: request.id, result });
   });
+  return ranges;
 }
 
 test("fresh pools and funding remain at the captured head when the chain advances", async (t) => {
@@ -58,8 +63,38 @@ test("fresh pools and funding remain at the captured head when the chain advance
   assert.equal(result.pools.length, 1, "A pool from the next block must wait for the next observation");
   assert.equal(result.pools[0].block, HEAD);
   assert.equal(result.pools[0].ageSeconds, 0);
-  assert.equal(result.pools[0].createdAt, new Date(HEAD_TIME).toISOString());
+  assert.equal(result.pools[0].createdAt, new Date(clock).toISOString());
   assert.equal(result.pools[0].funded, false, "Next-block liquidity must not leak into this observation");
+});
+
+for (const blockSeconds of [0.2, 2]) {
+  test(`ages and windows are real minutes on a chain with ${blockSeconds}s blocks`, async (t) => {
+    const ages = [30, 240, 540, 3_300];
+    const block = (age: number) => HEAD - age / blockSeconds;
+    const ranges = mockChain(t, [...ages, 3_900].map((age, i) => initialize(20 + i, block(age))),
+      ages.map((age, i) => liquidity(20 + i, block(age))), blockSeconds);
+
+    const hour = await getFreshPools("60", "50");
+    assert.deepEqual(hour.pools.map(pool => pool.ageSeconds), ages);
+    assert.deepEqual(hour.pools.map(pool => pool.createdAt), ages.map(age => new Date(clock - age * 1000).toISOString()));
+    assert.ok(hour.pools.every(pool => pool.funded), "Funding is read over the same hour");
+    assert.deepEqual((await getFreshPools("10", "50")).pools.map(pool => pool.ageSeconds), [30, 240, 540]);
+    assert.ok(Math.max(...ranges) <= 2_000, "Public RPCs refuse longer log ranges");
+  });
+}
+
+test("a host that has fallen behind does not set the head", async (t) => {
+  mockChain(t, [initialize(30, HEAD - 50)]);
+  const answer = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    const { method, params } = JSON.parse(String(init?.body));
+    if (new URL(input).host !== "mainnet.base.org" || method !== "eth_getBlockByNumber") return answer(input, init);
+    const outdated = { number: `0x${(HEAD - 1_500).toString(16)}`, timestamp: `0x${(clock / 1000 - 300).toString(16)}` };
+    return Response.json({ jsonrpc: "2.0", id: 1, result: params[0] === "latest" ? outdated : null });
+  });
+  const result = await getFreshPools("1", "50");
+  assert.equal(result.headBlock, HEAD);
+  assert.deepEqual(result.pools.map(pool => pool.ageSeconds), [10]);
 });
 
 test("bespoke hook counts exclude the zero address and retain unique nonzero hooks", async (t) => {

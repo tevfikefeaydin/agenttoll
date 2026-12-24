@@ -26,10 +26,15 @@ const MODIFY_LIQUIDITY = parseAbiItem(
   "event ModifyLiquidity(bytes32 indexed id, address indexed sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)",
 );
 
-/** Base produces a block every 2 seconds, which is how ages are derived. */
-const BLOCK_SECONDS = 2;
 /** One cached read covers the widest window, then each caller slices it. */
 const WINDOW_MINUTES = 60;
+/** Base cut its block time from 2s to 0.2s in November 2026, so it is measured over this many blocks. */
+const INTERVAL_BLOCKS = 18_000;
+/** A head older than this comes from a node that has fallen behind. */
+const MAX_HEAD_AGE_MS = 60_000;
+/** The range and concurrency stats.ts measured as safe on public RPCs. */
+const LOG_CHUNK = 2_000;
+const LOG_LANES = 3;
 const DEFAULT_MINUTES = 10;
 const MAX_MINUTES = 60;
 const DEFAULT_LIMIT = 15;
@@ -137,23 +142,38 @@ async function sendersOf(hashes: string[]): Promise<Map<string, string>> {
   return senders;
 }
 
+/** A block's number and time in seconds. A host that lacks the block, or lags behind, has not answered. */
+async function readBlock(tag: string, minedAfter = 0): Promise<{ number: number; time: number }> {
+  const block = await baseRpc<{ number: string; timestamp: string }>("eth_getBlockByNumber", [tag, false], (b) => {
+    if (!Number.isSafeInteger(Number(b?.number)) || !(Number(b?.timestamp) * 1000 > minedAfter)) {
+      throw new Error("missing or outdated block");
+    }
+  });
+  return { number: Number(block.number), time: Number(block.timestamp) };
+}
+
+async function readLogs(fromBlock: number, toBlock: number, topics: unknown[]): Promise<RawLog[]> {
+  const starts: number[] = [];
+  for (let start = fromBlock; start <= toBlock; start += LOG_CHUNK) starts.push(start);
+  const logs: RawLog[] = [];
+  for (let i = 0; i < starts.length; i += LOG_LANES) {
+    const parts = await Promise.all(starts.slice(i, i + LOG_LANES).map((start) => baseRpc<RawLog[]>("eth_getLogs", [
+      { fromBlock: hex(start), toBlock: hex(Math.min(start + LOG_CHUNK - 1, toBlock)), address: POOL_MANAGER, topics },
+    ], (part) => { if (!Array.isArray(part)) throw new Error("invalid logs"); })));
+    logs.push(...parts.flat());
+  }
+  return logs;
+}
+
 async function readWindow(): Promise<Window> {
-  const headHex = await baseRpc<string>("eth_blockNumber");
-  const head = Number(BigInt(headHex));
-  const fromBlock = head - (WINDOW_MINUTES * 60) / BLOCK_SECONDS;
+  const head = await readBlock("latest", Date.now() - MAX_HEAD_AGE_MS);
+  const older = await readBlock(hex(Math.max(0, head.number - INTERVAL_BLOCKS)));
+  const blockSeconds = (head.time - older.time) / (head.number - older.number);
+  if (!(blockSeconds > 0)) throw new Error("Invalid block times");
+  const fromBlock = Math.max(0, head.number - Math.ceil((WINDOW_MINUTES * 60) / blockSeconds));
 
-  const headBlock = await baseRpc<{ timestamp: string }>("eth_getBlockByNumber", [headHex, false]);
-  const headTime = Number(BigInt(headBlock.timestamp)) * 1000;
-
-  const created = await baseRpc<RawLog[]>("eth_getLogs", [
-    {
-      fromBlock: hex(fromBlock),
-      // Both log reads share the head used to calculate timestamps and ages.
-      toBlock: headHex,
-      address: POOL_MANAGER,
-      topics: [toEventSelector(INITIALIZE)],
-    },
-  ]);
+  // Both log reads end at the head used to calculate timestamps and ages.
+  const created = await readLogs(fromBlock, head.number, [toEventSelector(INITIALIZE)]);
 
   const decoded = created.map((log) => {
     const { args } = decodeEventLog({ abi: [INITIALIZE], data: log.data, topics: log.topics }) as {
@@ -168,19 +188,12 @@ async function readWindow(): Promise<Window> {
     return { ...args, block: Number(BigInt(log.blockNumber)), tx: log.transactionHash };
   });
 
-  // One request answers "was this funded" for every pool in the window: v4
+  // One filter answers "was this funded" for every pool in the window: v4
   // indexes ModifyLiquidity by pool id, and a topic slot accepts an array.
   const ids = decoded.map((d) => d.id);
   let funded = new Set<string>();
   if (ids.length) {
-    const mods = await baseRpc<RawLog[]>("eth_getLogs", [
-      {
-        fromBlock: hex(fromBlock),
-        toBlock: headHex,
-        address: POOL_MANAGER,
-        topics: [toEventSelector(MODIFY_LIQUIDITY), ids],
-      },
-    ]);
+    const mods = await readLogs(fromBlock, head.number, [toEventSelector(MODIFY_LIQUIDITY), ids]);
     funded = new Set(mods.map((m) => m.topics[1].toLowerCase()));
   }
 
@@ -239,7 +252,7 @@ async function readWindow(): Promise<Window> {
     }
 
     const dynamic = (d.fee & DYNAMIC_FEE_FLAG) !== 0;
-    const age = (Number(BigInt(headHex)) - d.block) * BLOCK_SECONDS;
+    const age = Math.round((head.number - d.block) * blockSeconds);
     return {
       poolId: d.id,
       protocol: "uniswap-v4",
@@ -249,7 +262,7 @@ async function readWindow(): Promise<Window> {
       quote,
       quoteSymbol: quote ? (QUOTES[quote] ?? null) : null,
       block: d.block,
-      createdAt: new Date(headTime - age * 1000).toISOString(),
+      createdAt: new Date((head.time - age) * 1000).toISOString(),
       ageSeconds: age,
       funded: funded.has(d.id.toLowerCase()),
       launchTx: d.tx,
@@ -262,7 +275,7 @@ async function readWindow(): Promise<Window> {
   });
 
   pools.sort((a, b) => a.ageSeconds - b.ageSeconds);
-  return { pools, headBlock: head, fromBlock, at: new Date().toISOString() };
+  return { pools, headBlock: head.number, fromBlock, at: new Date().toISOString() };
 }
 
 /**
@@ -320,7 +333,7 @@ export async function getFreshPools(
       shown: pools.length,
     },
     method:
-      "Read from the Uniswap v4 PoolManager's own Initialize log on Base, so a pool appears about a block after it exists. `funded` comes from ModifyLiquidity events for the same pool id, read through the reported headBlock. `hookPools` counts how many pools in the last hour share that hook. A zero hook address means there is no hook; `bespokeHooks` counts only nonzero hooks seen once. Shared hooks may belong to launchpads and unique hooks may be bespoke, but usage does not verify their purpose or safety. `tokenBasis` says how the launched side was identified — against a known quote asset, or inferred because the other side recurs across the window as a backing asset; when both sides are equally new it stays null rather than guessing, and `pair` always carries both. `launchedBy` is the sender of the pool-opening transaction, read from the chain rather than an index — for a launchpad pool that is the person who pressed the button, not the factory; it is who opened the pool, which is not necessarily who deployed the token. Ages are derived from block height at 2s per block.",
+      "Read from the Uniswap v4 PoolManager's own Initialize log on Base, so a pool appears about a block after it exists. `funded` comes from ModifyLiquidity events for the same pool id, read through the reported headBlock. `hookPools` counts how many pools in the last hour share that hook. A zero hook address means there is no hook; `bespokeHooks` counts only nonzero hooks seen once. Shared hooks may belong to launchpads and unique hooks may be bespoke, but usage does not verify their purpose or safety. `tokenBasis` says how the launched side was identified — against a known quote asset, or inferred because the other side recurs across the window as a backing asset; when both sides are equally new it stays null rather than guessing, and `pair` always carries both. `launchedBy` is the sender of the pool-opening transaction, read from the chain rather than an index — for a launchpad pool that is the person who pressed the button, not the factory; it is who opened the pool, which is not necessarily who deployed the token. Ages are derived from block height and the block interval measured from the chain's own timestamps.",
     notMeasured:
       "USD liquidity. v4 keeps every pool's tokens in one singleton contract, and the pool's liquidity at the current tick reads 0 for most fresh launches, so any USD figure here would be invented. /api/base/radar carries real liquidity and volume once an indexer has the pool, minutes later.",
     at: window.at,
