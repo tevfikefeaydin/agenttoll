@@ -8,6 +8,7 @@
  *
  * Env:
  *   AGENT_PRIVATE_KEY  wallet that pays per call (optional for quote-only use)
+ *   AGENTTOLL_NETWORK  base (default) or base-sepolia
  *   AGENTTOLL_URL      API base URL (default: https://agenttoll.app)
  *   AGENTTOLL_RECIPIENT expected recipient (required for a custom API host)
  *   AGENTTOLL_BUDGET_USDC session budget (default: 1)
@@ -32,6 +33,20 @@ import { createPaymentClient, type PaymentClientOptions } from "./payment-policy
 import { MCP_VERSION } from "./version.js";
 import { ENDPOINT_MANIFEST } from "./endpoint-manifest.js";
 
+const INSTRUCTIONS = "Data about Base tokens, pools and wallets, plus a few market-wide prices. get_payment_quote and get_payment_budget are free. Every other tool spends the user's USDC on each call and needs a configured wallet. If a paid call fails after its payment was signed, that payment may have settled: check the wallet before repeating the call.";
+const QUOTE_PATHS = ENDPOINT_MANIFEST.map(({ tool, path }) => `${tool} ${path}`).join(", ");
+
+function failure(status: number, body: string): string {
+  if (status === 402) {
+    let answer: { reason?: unknown; error?: unknown } | null = null;
+    try { answer = JSON.parse(body); } catch { /* No reason was sent. */ }
+    // A refused payment repeats the whole quote. The agent only needs to know why.
+    const reason = [answer?.reason, answer?.error].find(value => typeof value === "string") ?? "no reason given";
+    return `AgentToll returned 402: the payment was refused (${reason}).${reason === "insufficient_funds" ? " The paying wallet needs USDC on the configured network. It needs no ETH." : ""}`;
+  }
+  return `AgentToll returned ${status}: ${body}`;
+}
+
 export function createAgentTollServer(options: PaymentClientOptions & { privateKey?: string; network?: string } = {}) {
   const account = options.privateKey ? privateKeyToAccount(options.privateKey as `0x${string}`) : undefined;
   const payment = createPaymentClient(options.network ?? "base", account ? toClientEvmSigner(account) : undefined, options);
@@ -47,11 +62,11 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
     const qs = params.toString();
     const res = await payment.fetchWithPayment(`${path}${qs ? `?${qs}` : ""}`, { method: "GET", signal, headers: clientHeaders });
     const body = await res.text();
-    if (!res.ok) throw new Error(`AgentToll returned ${res.status}: ${body}`);
+    if (!res.ok) throw new Error(failure(res.status, body));
     return body;
   }
 
-  const server = new McpServer({ name: "agenttoll", version: MCP_VERSION });
+  const server = new McpServer({ name: "agenttoll", version: MCP_VERSION }, { instructions: INSTRUCTIONS });
   function paidTool<Shape extends z.ZodRawShape>(
     name: typeof ENDPOINT_MANIFEST[number]["tool"], description: string, schema: Shape,
     callback: (args: z.output<z.ZodObject<Shape>>, call: PaidCall) => ReturnType<ToolCallback<z.ZodObject<Shape>>>,
@@ -60,7 +75,8 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
     // Every callback receives a call function bound to this MCP request's cancellation signal.
     return server.registerTool<z.ZodRawShape, z.ZodObject<Shape>>(name, {
       description: `${description} Costs ${endpoint.price} in USDC via x402.`,
-      inputSchema: z.object(schema),
+      // A misspelled argument must not become a paid call with default values.
+      inputSchema: z.strictObject(schema),
     }, (args, extra) => callback(args, (path, query) => callEndpoint(extra.signal, path, query)));
   }
 
@@ -68,13 +84,15 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
     "get_payment_budget",
     "Free: inspect the session USDC limit, spent/reserved/remaining amounts, expected network and recipient. Ambiguous signed failures remain reserved. This tool never requests a payment.",
     {},
+    { readOnlyHint: true, openWorldHint: false },
     async () => ({ content: [{ type: "text", text: JSON.stringify(payment.getPaymentBudget()) }] }),
   );
 
   server.tool(
     "get_payment_quote",
     "Free: request and validate an unsigned x402 quote for a registered AgentToll endpoint path. Shows the quote and its price ceiling without using a private key or spending budget.",
-    { path: z.string().describe("Concrete registered endpoint path with optional query, e.g. /api/price/eth or /api/base/fresh?minutes=5. Absolute URLs are not accepted.") },
+    { path: z.string().describe("Concrete registered endpoint path with optional query, e.g. /api/price/eth or /api/base/fresh?minutes=5. Absolute URLs are not accepted. Paths by tool: " + QUOTE_PATHS) },
+    { readOnlyHint: true },
     async ({ path }, { signal }) => ({ content: [{ type: "text", text: JSON.stringify(await payment.getPaymentQuote(path, { signal, headers: clientHeaders })) }] }),
   );
 
@@ -168,7 +186,7 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
 
   paidTool(
     "get_new_token_radar",
-    "New token radar: pools created on Base in the last ~24h that already have real liquidity. The default floor is $10k; raise it to cut more spam, lower it to see everything new.",
+    "New token radar: the newest Base pools that already have real liquidity. It samples the latest provider listing, not every pool of the day. The default floor is $10k; raise it to cut more spam.",
     {
       minLiquidity: z.number().min(0).optional().describe("Liquidity floor in USD (default 10000)"),
       limit: z.number().int().min(1).max(30).optional().describe("How many pools to return (default 15)"),
@@ -259,7 +277,7 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
 
   paidTool(
     "scout_new_tokens",
-    "The radar and the safety check in one call: today's new Base pools above your liquidity floor, each returned with a safety verdict already attached (honeypot simulation, taxes, owner powers, holder concentration). One call instead of N+1. A pool whose check could not run is returned with safety: null, never dropped.",
+    "The radar and the safety check in one call: the newest Base pools above your liquidity floor, each returned with a safety verdict already attached (honeypot simulation, taxes, owner powers, holder concentration). One call instead of N+1. A pool whose check could not run is returned with safety: null, never dropped.",
     {
       minLiquidity: z.number().min(0).optional().describe("Liquidity floor in USD (default 15000)"),
       pools: z.number().int().min(1).max(4).optional().describe("How many of the top pools to check (default 3)"),
@@ -350,15 +368,28 @@ export function createAgentTollServer(options: PaymentClientOptions & { privateK
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  const server = createAgentTollServer({
-    privateKey: process.env.AGENT_PRIVATE_KEY,
-    network: process.env.AGENTTOLL_NETWORK ?? "base",
-    baseUrl: process.env.AGENTTOLL_URL,
-    recipient: process.env.AGENTTOLL_RECIPIENT,
-    totalBudgetUsdc: process.env.AGENTTOLL_BUDGET_USDC,
-    maxPerCallUsdc: process.env.AGENTTOLL_MAX_PER_CALL_USDC,
-    timeoutMs: process.env.AGENTTOLL_TIMEOUT_MS === undefined ? undefined : Number(process.env.AGENTTOLL_TIMEOUT_MS),
-  });
-  await server.connect(new StdioServerTransport());
-  console.error(`AgentToll MCP server ready — ${process.env.AGENT_PRIVATE_KEY ? "bounded payments enabled" : "quote-only mode"}`);
+  // Clients that ask for settings pass the skipped ones as blanks.
+  const setting = (name: string) => process.env[name]?.trim() || undefined;
+  try {
+    // Wallets often export the key without 0x. The library's own error would not name the setting.
+    const digits = setting("AGENT_PRIVATE_KEY")?.replace(/^0x/i, "");
+    if (digits !== undefined && !/^[0-9a-f]{64}$/i.test(digits)) {
+      throw new Error("AGENT_PRIVATE_KEY must be 64 hexadecimal digits, with or without 0x. Remove it to use only the free tools.");
+    }
+    const timeoutMs = setting("AGENTTOLL_TIMEOUT_MS");
+    const server = createAgentTollServer({
+      privateKey: digits && `0x${digits}`,
+      network: setting("AGENTTOLL_NETWORK"),
+      baseUrl: setting("AGENTTOLL_URL"),
+      recipient: setting("AGENTTOLL_RECIPIENT"),
+      totalBudgetUsdc: setting("AGENTTOLL_BUDGET_USDC"),
+      maxPerCallUsdc: setting("AGENTTOLL_MAX_PER_CALL_USDC"),
+      timeoutMs: timeoutMs === undefined ? undefined : Number(timeoutMs),
+    });
+    await server.connect(new StdioServerTransport());
+    console.error(`AgentToll MCP server ready — ${digits ? "bounded payments enabled" : "quote-only mode"}`);
+  } catch (error) {
+    console.error(`AgentToll MCP server could not start: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 }

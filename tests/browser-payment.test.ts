@@ -32,7 +32,7 @@ function quote(testnet = false, changes: Record<string, unknown> = {}) {
 function browser(options: {
   testnet?: boolean; signError?: string; accountError?: string; wrongChain?: boolean;
   contract?: boolean; liveQuote?: ReturnType<typeof quote>; status?: number; reason?: string;
-  changeChainOnSign?: boolean; missingNetwork?: Error; addError?: Error; quoteStatus?: number; offline?: boolean;
+  changeChainOnSign?: boolean; missingNetwork?: Error; addError?: Error; quoteStatus?: number; offline?: boolean; lostAfterSigning?: boolean;
   settlement?: { status: number; body: object };
 } = {}) {
   const account = privateKeyToAccount(generatePrivateKey());
@@ -87,6 +87,7 @@ function browser(options: {
         "payment-required": Buffer.from(JSON.stringify(options.liveQuote ?? quote(options.testnet))).toString("base64"),
       } });
     }
+    if (options.lostAfterSigning) throw new TypeError("Failed to fetch");
     if (options.settlement) return Response.json(options.settlement.body, { status: options.settlement.status });
     if (options.status && options.status !== 200) return new Response(null, {
       status: options.status,
@@ -266,6 +267,15 @@ for (const [name, settlement, wording] of [
     assert.deepEqual(result, { status: "failed", authorizationPossible: true });
   });
 }
+
+test("a connection lost after signing keeps the page's own wording and warns about the open authorization", async () => {
+  const fixture = browser({ lostAfterSigning: true });
+  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  const message = fixture.shown.at(-1)?.html ?? "";
+  assert.match(message, /The server could not be reached\. Check your internet connection\..*authorization may still be valid/s);
+  assert.doesNotMatch(message, /nothing was charged|already signed|before repeating this call/i);
+  assert.deepEqual(result, { status: "failed", authorizationPossible: true });
+});
 
 test("an unfinished browser fetch is aborted and reported as a timeout", async () => {
   const fixture = browser();

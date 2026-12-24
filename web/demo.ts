@@ -141,7 +141,9 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
       '<pre class="mini">' + esc(JSON.stringify(data, null, 2)) + '</pre>') +
       (tx ? '<div class="kv"><span>settled</span><b><a href="' + config.explorer + '/tx/' + tx + '" target="_blank" rel="noopener">view on BaseScan ↗</a></b></div>' : ''), "ok");
     return { status: "delivered", data, transaction: tx ?? null, network, signed };
-  } catch (error) {
+  } catch (failure) {
+    // Once the wallet was asked, the client wraps the reason in advice for agents. This page gives its own.
+    const error = signed || signing ? (failure as Error)?.cause ?? failure : failure;
     const message = (error as Error)?.message ?? String(error);
     let friendly = requestProblem(error);
     let hint = "";

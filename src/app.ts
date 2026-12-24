@@ -190,7 +190,7 @@ app.use((req, res, next) => {
         res.removeHeader("Retry-After");
         // The SDK labels every failed attempt success:false. Clients read that as "not charged".
         res.removeHeader("PAYMENT-RESPONSE");
-        body = { ...result.body, error: "Payment settlement could not be confirmed; inspect your receipt and wallet before retrying", retryable: false, retryAfter: null, paymentOutcome: "unknown",
+        body = { ...result.body, error: `Payment settlement could not be confirmed; check ${payment.settlementTransaction ? "the settlement transaction" : "your wallet"} before retrying`, retryable: false, retryAfter: null, paymentOutcome: "unknown",
           ...(payment.settlementTransaction ? { settlementTransaction: payment.settlementTransaction } : {}) };
       }
     } else if (res.statusCode === 402 && context.settlementStarted) {

@@ -61,7 +61,8 @@ For a client that uses `mcpServers`, add the `agenttoll` entry to your existing 
 The agent can call `get_payment_quote` with `{"path":"/api/base/scout?minLiquidity=25000&pools=3"}` and `{"path":"/api/watch/radar"}`. At the listed rates, one Scout call costs **0.008 USDC** and four Radar polls cost **0.012 USDC**. Comparing quotes costs nothing.
 
 - **Free tools** — `get_payment_quote` accepts registered paths and `get_payment_budget` shows remaining and reserved funds.
-- **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
+- **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. It needs a little USDC on Base and no ETH. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
+- **First start** — The first start downloads the package. If your client gives up before that ends, run the command above once in a terminal and restart the client. [If it keeps failing](mcp/README.md#start-without-a-wallet)
 - **Upgrading** — If you used the old unscoped package, replace its package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart. The executable name and environment variables stay the same.
 
 ## Try the HTTP API without a wallet

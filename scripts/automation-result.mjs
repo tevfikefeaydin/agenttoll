@@ -8,8 +8,12 @@ import { appendFileSync } from 'node:fs';
  */
 export function isTemporary({ status, error } = {}) {
   if (status !== undefined) return status === 429 || status >= 500;
-  return error?.name === 'TimeoutError' || (error instanceof TypeError && /^(fetch failed|terminated)$/.test(error.message)) ||
-    (error instanceof Error && error.message.startsWith('Payment timed out'));
+  // The payment client explains a lost connection in its own words and keeps the reason as the cause.
+  for (let reason = error; reason; reason = reason.cause) {
+    if (reason.name === 'TimeoutError' || (reason instanceof TypeError && /^(fetch failed|terminated)$/.test(reason.message)) ||
+      (reason instanceof Error && reason.message.startsWith('Payment timed out'))) return true;
+  }
+  return false;
 }
 
 /**
