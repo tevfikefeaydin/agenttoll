@@ -143,7 +143,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -164,6 +164,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -267,7 +277,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -288,6 +298,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -392,7 +412,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -413,6 +433,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -508,7 +538,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -529,6 +559,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -626,7 +666,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -647,6 +687,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -752,7 +802,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -773,6 +823,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -802,7 +862,7 @@
     },
     "/api/base/radar": {
       "get": {
-        "summary": "New token radar on Base with a liquidity floor: pools created in the last 24 hours that already hold real liquidity; ?minLiquidity sets the spam floor in USD, default 10000. Each pool carries its token address, so anything interesting can go straight to /api/base/safety",
+        "summary": "New token radar on Base with a liquidity floor: a sample of the newest pools, all created in the last 24 hours, that already hold real liquidity; ?minLiquidity sets the spam floor in USD, default 10000. Each pool carries its token address, so anything interesting can go straight to /api/base/safety",
         "x-payment-info": {
           "price": {
             "currency": "USD",
@@ -892,7 +952,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -913,6 +973,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1017,7 +1087,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1038,6 +1108,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1146,7 +1226,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1167,6 +1247,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1270,7 +1360,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1291,6 +1381,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1405,7 +1505,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1426,6 +1526,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1566,7 +1676,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1587,6 +1697,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1840,7 +1960,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1861,6 +1981,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -1958,7 +2088,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -1979,6 +2109,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2106,7 +2246,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2127,6 +2267,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2244,7 +2394,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2265,6 +2415,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2387,7 +2547,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2408,6 +2568,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2549,7 +2719,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2570,6 +2740,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2706,7 +2886,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2727,6 +2907,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -2902,7 +3092,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -2923,6 +3113,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -3073,7 +3273,7 @@
             }
           },
           "402": {
-            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body.",
+            "description": "Unsigned x402 v2 quote in the base64 JSON PAYMENT-REQUIRED header and the same complete quote in the JSON body. After a signed request, error in the quote says why the payment was refused. A payment declined at settlement carries no quote: its body is an ApiError with code PAYMENT_DECLINED and a reason.",
             "headers": {
               "PAYMENT-REQUIRED": {
                 "schema": {
@@ -3094,6 +3294,16 @@
           },
           "502": {
             "description": "Upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Endpoint paused or service overloaded",
             "content": {
               "application/json": {
                 "schema": {
@@ -3163,6 +3373,22 @@
           },
           "requestId": {
             "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why a payment was declined."
+          },
+          "paymentOutcome": {
+            "type": "string",
+            "enum": [
+              "declined",
+              "unknown"
+            ],
+            "description": "Sent once settlement has started. unknown: the payment may still settle, so check the wallet before paying again."
+          },
+          "settlementTransaction": {
+            "type": "string",
+            "description": "Transaction to check when the outcome is unknown and the transfer was broadcast."
           }
         }
       }

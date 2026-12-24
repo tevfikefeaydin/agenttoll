@@ -53,7 +53,7 @@ const definitions = [
   {
     "route": "GET /api/base/radar",
     "price": "$0.003",
-    "description": "New token radar on Base with a liquidity floor: pools created in the last 24 hours that already hold real liquidity; ?minLiquidity sets the spam floor in USD, default 10000. Each pool carries its token address, so anything interesting can go straight to /api/base/safety",
+    "description": "New token radar on Base with a liquidity floor: a sample of the newest pools, all created in the last 24 hours, that already hold real liquidity; ?minLiquidity sets the spam floor in USD, default 10000. Each pool carries its token address, so anything interesting can go straight to /api/base/safety",
     "tool": "get_new_token_radar"
   },
   {
