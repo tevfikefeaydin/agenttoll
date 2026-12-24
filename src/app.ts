@@ -265,18 +265,28 @@ const FREE_ENDPOINTS = [
 ];
 const FREE_PATHS = new Set([...FREE_ENDPOINTS.map(e => e.path), "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/agent-skills/index.json"]);
 const hits = new Map<string, { n: number; reset: number }>();
+/** One IPv6 customer controls a whole /64, so meter that instead of each address. */
+function rateLimitClient(ip = "?"): string {
+  const mapped = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("%")[0].split("::").map(part => part ? part.split(":") : []);
+  const groups = tail ? [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":") + "::/64";
+}
 app.use((req, res, next) => {
   const pathname = normalizedPath(req.path);
   if (!pathname.startsWith("/api/") && !pathname.startsWith("/.well-known/")) return next();
   const free = FREE_PATHS.has(pathname);
   const max = free ? 60 : 600;
   const now = Date.now();
-  const key = `${free ? "free" : "paid"}:${req.ip ?? "?"}`;
+  const key = `${free ? "free" : "paid"}:${rateLimitClient(req.ip)}`;
   let slot = hits.get(key);
   if (!slot || slot.reset <= now) {
     // Expire old buckets without clearing active clients' limits.
     if (hits.size >= 5000) for (const [id, entry] of hits) if (entry.reset <= now) hits.delete(id);
-    if (hits.size >= 5000) { res.setHeader("Retry-After", "60"); res.status(503).json({ error: "Rate limiter at capacity", code: "OVERLOADED", retryable: true, retryAfter: 60, requestId: res.getHeader("X-Request-Id") }); return; }
+    // Under a flood, forget the oldest bucket instead of refusing every new customer.
+    if (hits.size >= 5000) hits.delete(hits.keys().next().value!);
     slot = { n: 0, reset: now + 60_000 }; hits.set(key, slot);
   }
   if (++slot.n > max) {
