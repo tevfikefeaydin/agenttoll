@@ -1,5 +1,6 @@
 import { payingFetch } from "../dist/pay.js";
 import { createPaymentClient, HOSTED_URL, registeredEndpoint } from "../dist/payment-policy.js";
+import { failRun, isTemporary } from "./automation-result.mjs";
 
 /** Parse before any wallet or HTTP work; a misspelled preview flag must not pay. */
 export function automationOptions({ allowPath = false } = {}) {
@@ -64,13 +65,13 @@ export async function previewAutomation(client, write = console.log) {
   return true;
 }
 
-export function automationFailure(error, client, context = {}, write = console.error) {
+export function automationFailure(error, client, { context = {}, write = console.error, since } = {}) {
   write(JSON.stringify({
     ok: false, ...context,
     error: String(error instanceof Error ? error.message : error).slice(0, 300),
     ...(client ? { mode: client.mode, path: client.path, budget: client.getPaymentBudget() } : {}),
   }));
-  process.exitCode = 1;
+  failRun(isTemporary({ status: error?.status, error }), since);
 }
 
 /**

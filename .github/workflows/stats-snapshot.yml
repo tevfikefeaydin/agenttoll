@@ -2,7 +2,7 @@ name: Refresh the toll baseline
 
 on:
   schedule:
-    - cron: "41 5 * * *" # 05:41 UTC daily, before the scout run
+    - cron: "41 5 * * *" # 05:41 UTC daily
   workflow_dispatch:
 
 concurrency:
@@ -11,6 +11,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read # when this workflow last turned red
 
 jobs:
   baseline:
@@ -25,6 +26,8 @@ jobs:
           node-version: 22
       - name: Capture public Base totals
         id: capture
+        # A red run mails the owner, so schedule-alert.mjs judges scheduled failures.
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: node scripts/public-stats.mjs
       - name: Preserve generated public JSON before publication
         id: preserve
@@ -48,3 +51,11 @@ jobs:
           path: ${{ runner.temp }}/stats-capture
           retention-days: 14
           if-no-files-found: warn
+      - name: Turn red if this scheduled failure needs attention
+        if: github.event_name == 'schedule' && steps.capture.outcome == 'failure'
+        run: node scripts/schedule-alert.mjs
+        env:
+          FAILURE: ${{ steps.capture.outputs.failure }}
+          SINCE: ${{ steps.capture.outputs.since }}
+          TOLERATE_DAYS: "3"
+          GITHUB_TOKEN: ${{ github.token }}

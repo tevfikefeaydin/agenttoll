@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { checkDataQuality } from '../src/operations-data.js';
 import { requestContext } from '../src/request-context.js';
 
@@ -22,12 +23,19 @@ test('data monitor exposes actual capture age and partial coverage separately fr
   assert.equal(report.ok, true);
   assert.equal(report.degraded, true);
   assert.equal(report.checks.snapshot.ageSeconds, 30_900);
-  assert.equal(report.checks.snapshot.captureDelaySeconds, 120);
+  assert.equal(report.checks.snapshot.captureDelaySeconds, 7 * 3600 + 6 * 60); // 00:19 to 07:25 UTC
   assert.equal(report.checks.scorecard.tokensPriced, 11);
   assert.equal(report.checks.scorecard.tokensUnavailable, 0);
   assert.equal(report.checks.scorecard.lowObservedLiquidity, 15);
   assert.equal(report.checks.safety.completedChecks, 5);
   assert.match(report.scope, /No payment/);
+});
+
+test('capture delay is measured from the time the snapshot workflow is scheduled for', async () => {
+  const workflow = readFileSync(new URL('../.github/workflows/snapshot.yml', import.meta.url), 'utf8');
+  const [, minute, hour] = workflow.match(/cron: "(\d+) (\d+) \* \* \*"/)!;
+  const onTime = `2026-09-14T${hour.padStart(2, '0')}:${minute.padStart(2, '0')}:07Z`;
+  assert.equal((await checkDataQuality({ now }, loaders(onTime))).checks.snapshot.captureDelaySeconds, 7);
 });
 
 test('successful service responses do not hide stale or impossible future snapshots', async () => {

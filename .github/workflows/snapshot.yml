@@ -5,7 +5,9 @@ name: Daily scout snapshot
 # "this is what we flagged, before what happened next happened".
 on:
   schedule:
-    - cron: "23 7 * * *" # 07:23 UTC daily
+    # GitHub starts this hours late, by up to 21 so far. Right after midnight UTC
+    # a late start still falls on the day the snapshot is for.
+    - cron: "19 0 * * *" # 00:19 UTC daily
   workflow_dispatch:
     inputs:
       mode:
@@ -16,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: read # when this workflow last turned red
 
 concurrency:
   group: daily-scout-snapshot
@@ -30,16 +33,18 @@ jobs:
     env:
       AGENTTOLL_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'pay' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: ${{ env.AGENTTOLL_MODE == 'pay' }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
       - run: npm ci
       - run: npm run build
       - name: Inspect or capture today's snapshot
         id: capture
+        # A red run mails the owner, so schedule-alert.mjs judges scheduled failures.
+        continue-on-error: ${{ github.event_name == 'schedule' }}
         run: node scripts/snapshot.mjs
         env:
           AGENT_PRIVATE_KEY: ${{ env.AGENTTOLL_MODE == 'pay' && secrets.AGENT_WALLET_KEY || '' }}
@@ -63,3 +68,11 @@ jobs:
           path: ${{ runner.temp }}/scout-capture
           retention-days: 14
           if-no-files-found: warn
+      - name: Turn red if this scheduled failure needs attention
+        if: github.event_name == 'schedule' && steps.capture.outcome == 'failure'
+        run: node scripts/schedule-alert.mjs
+        env:
+          FAILURE: ${{ steps.capture.outputs.failure }}
+          SINCE: ${{ steps.capture.outputs.since }}
+          TOLERATE_DAYS: "2"
+          GITHUB_TOKEN: ${{ github.token }}

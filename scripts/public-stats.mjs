@@ -1,6 +1,8 @@
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { failRun, isTemporary } from './automation-result.mjs';
 
 const endpoint = 'https://agenttoll.app/api/stats';
 const counts = ['tollsCollected', 'uniquePayers', 'externalPayers', 'externalTolls'];
@@ -69,24 +71,46 @@ function parse(bytes) {
   return result;
 }
 
-export async function captureStats(file = 'data/stats.json', request = fetch) {
+const unavailable = status => Object.assign(new Error('Public stats are unavailable'), { status });
+
+async function readPublicStats(request) {
+  const response = await request(endpoint, {
+    credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(30_000),
+    headers: { Accept: 'application/json' },
+  });
+  if (isTemporary(response)) throw unavailable(response.status);
+  requireValid(response.status === 200 && !response.redirected &&
+    (!response.url || response.url === endpoint) &&
+    /^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')));
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    requireValid(size <= maxResponseBytes);
+    chunks.push(chunk);
+  }
+  const stats = parse(Buffer.concat(chunks));
+  // The service says so when its chain sources gave it only part of the history.
+  if (stats?.truncated === true || stats?.partial === true) throw unavailable(503);
+  return stats;
+}
+
+/** Reads are free, so an unavailable service is asked again after each pause. */
+export async function captureStats(file = 'data/stats.json', request = fetch, pauses = []) {
+  let since;
   try {
     const old = parse(await readFile(file));
-    const response = await request(endpoint, {
-      credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(30_000),
-      headers: { Accept: 'application/json' },
-    });
-    requireValid(response.status === 200 && !response.redirected &&
-      (!response.url || response.url === endpoint) &&
-      /^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')));
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of response.body) {
-      size += chunk.byteLength;
-      requireValid(size <= maxResponseBytes);
-      chunks.push(chunk);
+    since = Date.parse(old.at);
+    let input;
+    for (const wait of [...pauses, null]) {
+      try {
+        input = await readPublicStats(request);
+        break;
+      } catch (error) {
+        if (wait === null || !isTemporary({ status: error.status, error })) throw error;
+        await pause(wait);
+      }
     }
-    const input = parse(Buffer.concat(chunks));
     const snapshot = projectStats(input, old);
     const temporary = file + '.' + randomUUID();
     await writeFile(temporary, JSON.stringify(snapshot, null, 2) + '\n', { flag: 'wx' });
@@ -96,15 +120,16 @@ export async function captureStats(file = 'data/stats.json', request = fetch) {
       await unlink(temporary).catch(() => {});
       throw error;
     }
-  } catch {
+  } catch (error) {
     // Neither parser diagnostics nor transport errors are safe for CI logs.
-    throw new Error('Public stats capture failed');
+    throw Object.assign(new Error('Public stats capture failed'),
+      { temporary: isTemporary({ status: error.status, error }), since });
   }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  captureStats().catch(() => {
-    console.error('Public stats capture failed');
-    process.exitCode = 1;
+  captureStats(undefined, undefined, [20_000, 60_000]).catch(({ message, temporary, since }) => {
+    console.error(`${message} (${temporary ? 'service unavailable' : 'unexpected answer'})`);
+    failRun(temporary, since);
   });
 }

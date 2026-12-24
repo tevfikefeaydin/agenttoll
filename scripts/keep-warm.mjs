@@ -7,6 +7,10 @@
  * traffic covers that on its own, this makes one real paid call a day, rotating
  * through the catalogue so every endpoint is touched well inside the window.
  *
+ * Whoever settled longest ago is next (WARM_RECORD, kept between runs by the
+ * workflow). Picking by date alone skipped an endpoint for a whole rotation when
+ * its one call failed: 42 days without a payment, so out of the index.
+ *
  * It reads the catalogue rather than a list of its own. The list it used to
  * carry had drifted three endpoints behind ENDPOINTS, and because the Bazaar
  * indexes what the facilitator settles — not what /.well-known/x402 declares —
@@ -21,9 +25,11 @@
  *   node scripts/keep-warm.mjs --quote-only               # unsigned quote only
  */
 import "dotenv/config";
+import { readFileSync, writeFileSync } from "node:fs";
 import { decodePaymentResponseHeader } from "@x402/fetch";
 import { ENDPOINTS } from "../dist/endpoints.js";
 import { automationOptions, automationPayment, previewAutomation, automationFailure, paymentRejection } from "./automation-payment.mjs";
+import { failRun, isTemporary } from "./automation-result.mjs";
 
 // Actions logs are public. Keep results/costs, but never print wallet addresses,
 // transaction hashes, signed payload identifiers or a hex private key.
@@ -67,49 +73,92 @@ const concrete = (endpoint) => {
   return path + (tuning.query ?? "");
 };
 
+const DAY = 86_400_000;
+// A failed endpoint steps aside this long, so that it cannot hold up the others.
+const RETRY_DAYS = 4;
+
+/** When each endpoint last settled and last failed, in milliseconds by tool name. */
+function readRecord(now) {
+  let saved = {};
+  try {
+    saved = JSON.parse(readFileSync(process.env.WARM_RECORD, "utf8"));
+  } catch { /* A local or first run, or the workflow cache has expired. */ }
+  // Without a record, assume the rotation by date: today's turn is the oldest.
+  const turns = ENDPOINTS.length;
+  const age = (index) => (Math.floor(now / DAY) - index + turns - 1) % turns + 1;
+  return Object.fromEntries(ENDPOINTS.map(({ tool }, index) =>
+    [tool, saved[tool] ?? { settled: now - age(index) * DAY, failed: 0 }]));
+}
+
+const now = Date.now();
+const record = readRecord(now);
+const steppedAside = ({ settled, failed }) => failed > settled && now - failed < RETRY_DAYS * DAY;
+const rotation = () => ENDPOINTS.toSorted(({ tool: a }, { tool: b }) =>
+  steppedAside(record[a]) - steppedAside(record[b]) || record[a].settled - record[b].settled);
+
+function remember(endpoint, outcome) {
+  record[endpoint.tool][outcome] = now;
+  if (process.env.WARM_RECORD) writeFileSync(process.env.WARM_RECORD, JSON.stringify(record, null, 2) + "\n");
+}
+
+/** Since when a failure would count: this endpoint's settlement if its last call failed too, else anyone's. */
+function lastSettled(endpoint) {
+  const own = record[endpoint?.tool];
+  return own?.failed > own?.settled ? own.settled : Math.max(...Object.values(record).map(({ settled }) => settled));
+}
+
 // A manual run can name one endpoint, so a listing that has already lapsed is
 // repaired today instead of waiting for its turn in the rotation.
 let client;
+let called;
+let since = lastSettled();
 try {
   const options = automationOptions({ allowPath: true });
   const asked = process.env.WARM_PATH?.trim() || options.path;
-  const endpoint = asked
-    ? ENDPOINTS.find((e) => e.path === asked || concrete(e) === asked)
-    // Rotate by day so a daily run covers the whole catalogue every three weeks.
-    : ENDPOINTS[Math.floor(Date.now() / 86_400_000) % ENDPOINTS.length];
-  if (!endpoint) throw new Error(`No such endpoint: ${asked}`);
-  const path = concrete(endpoint);
-  client = automationPayment(path, options.mode);
-  if (await previewAutomation(client, writePublic)) process.exit(0);
+  const queue = asked
+    ? ENDPOINTS.filter((e) => e.path === asked || concrete(e) === asked).slice(0, 1)
+    : rotation();
+  if (!queue.length) throw new Error(`No such endpoint: ${asked}`);
 
-  const started = Date.now();
-  const res = await client.fetchWithPayment(client.url, { method: "GET" });
-  // A scheduled turn must not treat an operator-paused endpoint as a failed
-  // payment. Explicit repair runs still fail so they cannot claim a settlement.
-  if (!asked && res.status === 503 && (await res.clone().json().catch(() => null))?.code === 'ENDPOINT_PAUSED') {
-    writePublic(JSON.stringify({ ok: true, skipped: true, reason: 'endpoint_paused',
-      status: res.status, path: endpoint.path, tx: null, budget: client.getPaymentBudget() }));
-    process.exit(0);
+  for (const endpoint of queue) {
+    client = automationPayment(concrete(endpoint), options.mode);
+    if (await previewAutomation(client, writePublic)) process.exit(0);
+
+    called = endpoint;
+    since = lastSettled(endpoint);
+    const started = Date.now();
+    const res = await client.fetchWithPayment(client.url, { method: "GET" });
+    // An operator-paused endpoint answers before anything is signed, so the next
+    // in line gets the turn. Explicit repair runs still fail so they cannot claim
+    // a settlement.
+    if (!asked && res.status === 503 && (await res.clone().json().catch(() => null))?.code === 'ENDPOINT_PAUSED') {
+      writePublic(JSON.stringify({ ok: true, skipped: true, reason: 'endpoint_paused',
+        status: res.status, path: endpoint.path, tx: null, budget: client.getPaymentBudget() }));
+      continue;
+    }
+    const receipt = res.headers.get("payment-response");
+    const tx = receipt
+      ? (decodePaymentResponseHeader(receipt)?.transaction ?? null)
+      : null;
+    const transactionConfirmed = typeof tx === 'string' && /^0x[0-9a-fA-F]{64}$/.test(tx) && !/^0x0{64}$/.test(tx);
+    const ok = res.ok && transactionConfirmed;
+    writePublic(
+      JSON.stringify({
+        ok,
+        path: endpoint.path,
+        status: res.status,
+        ms: Date.now() - started,
+        tx,
+        transactionConfirmed,
+        ...(paymentRejection(res) ? { paymentRejection: paymentRejection(res) } : {}),
+        budget: client.getPaymentBudget(),
+      }),
+    );
+    remember(endpoint, ok ? "settled" : "failed");
+    if (!ok) failRun(isTemporary({ status: res.status }), since);
+    process.exit();
   }
-  const receipt = res.headers.get("payment-response");
-  const tx = receipt
-    ? (decodePaymentResponseHeader(receipt)?.transaction ?? null)
-    : null;
-  const transactionConfirmed = typeof tx === 'string' && /^0x[0-9a-fA-F]{64}$/.test(tx) && !/^0x0{64}$/.test(tx);
-  const ok = res.ok && transactionConfirmed;
-  writePublic(
-    JSON.stringify({
-      ok,
-      path: endpoint.path,
-      status: res.status,
-      ms: Date.now() - started,
-      tx,
-      transactionConfirmed,
-      ...(paymentRejection(res) ? { paymentRejection: paymentRejection(res) } : {}),
-      budget: client.getPaymentBudget(),
-    }),
-  );
-  process.exit(ok ? 0 : 1);
 } catch (err) {
-  automationFailure(err, client, {}, writePublicError);
+  if (called) remember(called, "failed");
+  automationFailure(err, client, { write: writePublicError, since });
 }

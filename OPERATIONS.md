@@ -69,7 +69,7 @@ rate by dividing quotes by submissions: the records are not paired and routine
 unsigned monitoring can produce quotes. Docker logs rotate by size (3 × 10 MB),
 so every report must be read as a bounded view of the supplied exports.
 
-`ops:data` calls read-only public data services directly: the latest immutable scout snapshot, seven-snapshot scorecard and a USDC safety benchmark. It has one 25-second deadline and never loads a wallet key or payment client. Snapshot age is measured from its actual `at` timestamp; more than 30 hours is stale. `captureDelaySeconds` compares the capture to the existing 07:23 UTC daily scout schedule. A successful GitHub job alone does not establish fresh data. Invalid/future timestamps and summary/row inconsistencies fail validation.
+`ops:data` calls read-only public data services directly: the latest immutable scout snapshot, seven-snapshot scorecard and a USDC safety benchmark. It has one 25-second deadline and never loads a wallet key or payment client. Snapshot age is measured from its actual `at` timestamp; more than 30 hours is stale. `captureDelaySeconds` compares the capture to the daily 00:19 UTC scout schedule; GitHub has started that job up to 21 hours late. A successful GitHub job alone does not establish fresh data. Invalid/future timestamps and summary/row inconsistencies fail validation.
 
 The data report keeps `ok` (availability/freshness) separate from `degraded` (partial coverage). It records priced, low-observed-liquidity and unavailable token counts plus completed safety checks. A low-liquidity observation does not establish that every pool disappeared; unknown checks stay unknown. Default exit 1 means unavailable/stale; `--strict` additionally exits 2 for partial coverage. This benchmark does not inspect every endpoint/token and does not exercise the public payment gate.
 
@@ -167,6 +167,18 @@ The automation client validates registered endpoint prices, origin, recipient, a
 Keep AGENTTOLL_STATS_DIR outside the checkout. Use a restricted directory with operators.json (JSON array of operator addresses) and checkpoint.json (private finalized-block state). Give the API and usage reporting read-only access. Run node --import tsx scripts/stats-snapshot.mjs on a private schedule with write access. Verify the checkpoint is current before switching traffic. Public Actions publish only aggregate counters from /api/stats. Never upload private state or diagnostic output.
 
 The private command with --full-rebuild rebuilds the configured range. Invalid/mismatched checkpoints fail closed. A custom receiver requires an explicit `STATS_FROM_BLOCK`. A checkpoint proves boundary consistency, not that an RPC returned every log. The live stats tail still reads the latest head; this is not a reorg-proof accounting ledger. Live indexer work has an eight-second total budget, followed by at most nine seconds for the chain fallback, subject to the caller's shorter deadline.
+
+### When a scheduled job mails you
+
+GitHub mails the owner for every scheduled run that turns red. When the paid call or the public read fails, `scripts/schedule-alert.mjs` decides whether that run is red:
+
+- A declined payment, a bad configuration or an unexpected answer: at once.
+- A network error, timeout, HTTP 429 or 5xx: when the job has gone two days (scout) or three days (baseline, keep-warm) without a success, or when keep-warm fails twice in a row for the same endpoint.
+- A problem that a red run already reported: again after seven days, not daily.
+
+So a green scheduled run can contain a failed step; its summary says what happened and since when. Manual runs, and failures to install, build or publish, are red as usual.
+
+Keep-warm pays for the endpoint that settled longest ago. A failed one steps aside for four days, so it cannot hold up the others. The times are kept in the Actions cache; without it the order falls back to the date.
 
 ## Release and rollback
 
