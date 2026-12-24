@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getAddressActivity, getRadarSince, getPriceAlert } from "../src/services/watch.js";
+import { getAddressActivity, getRadarSince, getPriceAlert, parsePriceAlert } from "../src/services/watch.js";
 import { deflateRawSync } from "node:zlib";
 
 const address = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
@@ -147,6 +147,11 @@ test("price alerts retain exchange currency assumptions from the price they comp
   assert.deepEqual(alert.assumptions, ["1 USDT = 1 USD"]);
 });
 
+
+test("a blank alert threshold means the default, not zero percent", () => {
+  assert.deepEqual(parsePriceAlert("100", ""), { reference: 100, threshold: 2 });
+  assert.equal(parsePriceAlert("100", "0").threshold, 0);
+});
 
 test("wallet watch drains three real-shaped Blockscout pages", async (t) => {
   // Blockscout address_controller uses non-cumulative items_count; its

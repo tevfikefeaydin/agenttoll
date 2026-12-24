@@ -19,7 +19,7 @@ let nextAddress = 200;
 const address = () => `0x${(nextAddress++).toString(16).padStart(40, "0")}` as `0x${string}`;
 
 function rpc(t: TestContext, fixture: {
-  name: string; address: `0x${string}`; forwardResolver?: boolean; forwardFailure?: boolean;
+  name: string; address: `0x${string}`; forwardResolver?: boolean; forwardFailure?: boolean; forwardDown?: boolean;
 }) {
   const calls: string[] = [];
   const forwardNode = /^[a-z0-9-]+\.base\.eth$/.test(fixture.name) ? namehash(fixture.name) : null;
@@ -35,6 +35,7 @@ function rpc(t: TestContext, fixture: {
     } else if (decoded.functionName === "text") {
       result = encodeAbiParameters([{ type: "string" }], [""]);
     } else if (decoded.functionName === "addr") {
+      if (fixture.forwardDown) return new Response("Unavailable", { status: 503 });
       if (fixture.forwardFailure) {
         return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: "execution reverted" } });
       }
@@ -230,4 +231,13 @@ test("a hanging RPC is aborted and name enrichment completes within a bounded de
   assert.equal(result.completed, true, "Hanging resolver exceeded seven seconds");
   assert.equal(result.name, null);
   assert.ok(aborted > 0, "The underlying RPC request must be cancelled");
+});
+
+test("a failed address read is an outage, not a name without an address", async (t) => {
+  rpc(t, { name: "down.base.eth", address: OTHER, forwardDown: true });
+  await assert.rejects(resolveBasename("down"));
+  rpc(t, { name: "down.base.eth", address: OTHER, forwardFailure: true });
+  const reverted = await resolveBasename("down");
+  assert.equal(reverted.registered, true);
+  assert.equal(reverted.address, null, "a resolver that rejects the read has no address to give");
 });

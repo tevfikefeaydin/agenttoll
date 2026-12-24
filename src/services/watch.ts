@@ -245,7 +245,8 @@ export async function getRadarSince(since?: string) {
 /** Cheap poll: has the price moved past a threshold from the agent's reference? */
 export function parsePriceAlert(ref?: string, pct?: string) {
   const reference = Number(ref);
-  const threshold = pct === undefined ? 2 : Number(pct);
+  // Number("") is 0, which would report every price as an alert.
+  const threshold = pct === undefined || !pct.trim() ? 2 : Number(pct);
   if (!Number.isFinite(reference) || reference <= 0) {
     badRequest(
       "Query 'ref' is required — the reference price to compare against, e.g. /api/watch/price/eth?ref=1900&pct=2",

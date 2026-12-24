@@ -1,5 +1,9 @@
 import {
+  BaseError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
   createPublicClient,
+  ExecutionRevertedError,
   fallback,
   http,
   keccak256,
@@ -154,6 +158,13 @@ async function resolverFor(client: ResolverClient, node: `0x${string}`) {
   return resolver === ZERO ? null : resolver;
 }
 
+/** A contract that rejects the read has no such record. A failed request says nothing, so it must not read as "not set". */
+function noRecord(error: unknown): null {
+  const rejections = [ExecutionRevertedError, ContractFunctionRevertedError, ContractFunctionZeroDataError];
+  if (error instanceof BaseError && error.walk((cause) => rejections.some((type) => cause instanceof type))) return null;
+  throw error;
+}
+
 async function forward(input: string, client: ResolverClient): Promise<BasenameResult> {
   const name = normalize(input);
   const node = namehash(name);
@@ -165,10 +176,10 @@ async function forward(input: string, client: ResolverClient): Promise<BasenameR
   const [address, owner, ...texts] = await Promise.all([
     client
       .readContract({ address: resolver, abi: resolverAbi, functionName: "addr", args: [node] })
-      .catch(() => null),
+      .catch(noRecord),
     client
       .readContract({ address: REGISTRY, abi: registryAbi, functionName: "owner", args: [node] })
-      .catch(() => null),
+      .catch(noRecord),
     ...TEXT_KEYS.map((key) =>
       client
         .readContract({ address: resolver, abi: resolverAbi, functionName: "text", args: [node, key] })
