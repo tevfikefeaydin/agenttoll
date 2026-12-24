@@ -1,3 +1,4 @@
+import { delegateOf } from "./address.js";
 import { cached, fetchWithTimeout } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { launcherOf } from "./fresh.js";
@@ -436,7 +437,7 @@ async function deployerFromCreator(
   const nonceHex = value(nonceResult);
   const balanceHex = value(balanceResult);
 
-  const isContract = typeof code === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(code) ? code !== "0x" : null;
+  const isContract = typeof code === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(code) ? code !== "0x" && !delegateOf(code) : null;
   const quantity = (hex: unknown): number | null => {
     if (typeof hex !== "string" || !/^0x[0-9a-fA-F]+$/.test(hex)) return null;
     const n = Number(BigInt(hex));
@@ -556,7 +557,11 @@ export async function getTokenSafety(address: string) {
       goplus: gpResult.source, "honeypot.is": hpResult.source, "blockscout+rpc": depResult.source,
     };
 
-    if (!gp && !hp && flaggedScam !== true) {
+    // GoPlus not knowing a token is normal in its first minutes, and the chain can
+    // still say who launched it. Without that answer this is an outage, and a retry
+    // is worth more to the caller than the little we could sell them now.
+    const unmeasured = !gp && !hp && flaggedScam !== true;
+    if (unmeasured && gpResult.source.status !== "not-found") {
       throw new Error("Both safety sources are unavailable right now — please retry");
     }
 
@@ -607,6 +612,11 @@ export async function getTokenSafety(address: string) {
       } catch {
         /* keep whatever the earlier attempts concluded */
       }
+    }
+    if (unmeasured && !deployer) {
+      const code = await baseRpc<string>("eth_getCode", [addr, "latest"]);
+      if (code === "0x" || delegateOf(code)) badRequest("No contract is deployed at this address on Base");
+      throw new Error("Nothing is known about this token yet — please retry");
     }
 
     const [tokenRiskResult, creatorRiskResult, ownerResult, poolResult] = await extra;
@@ -708,5 +718,7 @@ export async function getTokenSafety(address: string) {
         "Automated checks against public data, not investment advice. Passing every check does not make a token safe.",
       at: new Date().toISOString(),
     };
-  });
+    // A source that failed, or that does not know a new token yet, may answer in a minute.
+  }, ({ sourceStatus }) => ["goplus", "honeypot.is", "blockscout+rpc"].every((name) =>
+    ["ok", "partial"].includes(sourceStatus[name].status)) ? 300_000 : 30_000);
 }

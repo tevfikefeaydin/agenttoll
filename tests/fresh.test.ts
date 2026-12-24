@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { encodeAbiParameters, encodeEventTopics, parseAbiItem } from "viem";
 import { getFreshPools } from "../src/services/fresh.js";
+import { getTokenSafety } from "../src/services/safety.js";
 
 const INITIALIZE = parseAbiItem("event Initialize(bytes32 indexed id, address indexed currency0, address indexed currency1, uint24 fee, int24 tickSpacing, address hooks, uint160 sqrtPriceX96, int24 tick)");
 const MODIFY_LIQUIDITY = parseAbiItem("event ModifyLiquidity(bytes32 indexed id, address indexed sender, int24 tickLower, int24 tickUpper, int256 liquidityDelta, bytes32 salt)");
@@ -34,14 +35,18 @@ function mockChain(t: TestContext, created: ReturnType<typeof initialize>[], mod
   clock += 31_000;
   t.mock.method(Date, "now", () => clock);
   const ranges: number[] = [];
-  t.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => {
-    const request = JSON.parse(String(init?.body));
+  t.mock.method(globalThis, "fetch", async (input: unknown, init?: RequestInit) => {
+    // No provider knows a token this new: GoPlus says so, the others return 404.
+    if (!init?.body) return String(input).includes("/token_security/") ? Response.json({ code: 1, result: {} }) : new Response(null, { status: 404 });
+    const request = JSON.parse(String(init.body));
     let result: unknown;
     if (request.method === "eth_getBlockByNumber") {
       const number = request.params[0] === "latest" ? HEAD : Number(request.params[0]);
       const time = Math.floor(clock / 1000 - (HEAD - number) * blockSeconds);
       result = { number: `0x${number.toString(16)}`, timestamp: `0x${time.toString(16)}` };
     } else if (request.method === "eth_getTransactionByHash") result = { from: address(99) };
+    else if (request.method === "eth_getCode") result = "0x";
+    else if (request.method === "eth_getTransactionCount" || request.method === "eth_getBalance") result = "0x3";
     else if (request.method === "eth_getLogs") {
       const query = request.params[0];
       // The provider advances to HEAD + 1 after the head was captured. A
@@ -82,6 +87,15 @@ for (const blockSeconds of [0.2, 2]) {
     assert.ok(Math.max(...ranges) <= 2_000, "Public RPCs refuse longer log ranges");
   });
 }
+
+test("a token found here can be checked for safety right away", async (t) => {
+  mockChain(t, [initialize(70)]);
+  const { pools: [pool] } = await getFreshPools("1", "50");
+  const safety = await getTokenSafety(pool.token!);
+  assert.equal(safety.verdict, "caution");
+  assert.deepEqual([safety.deployer?.basis, safety.deployer?.address, safety.deployer?.txCount], ["pool-opener", address(99), 3]);
+  assert.ok(safety.unchecked.includes("honeypot"), "what could not be measured stays unchecked");
+});
 
 test("a host that has fallen behind does not set the head", async (t) => {
   mockChain(t, [initialize(30, HEAD - 50)]);
