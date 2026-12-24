@@ -77,7 +77,7 @@ History/index reads are pinned to provenance.revision, an immutable git SHA. It 
 
 ## Response and deployment contract
 
-Data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork; unknown timestamps/ages are null. X-Request-Id identifies the HTTP request. Errors include error, code, retryable, retryAfter and requestId. Rate limits return 429; upstream failures 502; deadlines 504. An unknown settlement outcome can return paymentOutcome: "unknown" and retryable: false. Read Retry-After before a retry and inspect signed-payment state first.
+Data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork; unknown timestamps/ages are null. X-Request-Id identifies the HTTP request. Errors include error, code, retryable, retryAfter and requestId. Rate limits return 429; upstream failures 502; deadlines 504. A payment declined at settlement returns 402 with code PAYMENT_DECLINED and a reason. An unknown settlement outcome returns paymentOutcome: "unknown" and retryable: false without a PAYMENT-RESPONSE header, plus settlementTransaction if a transfer was already broadcast. Send signed requests with GET; a signed HEAD request returns 400. Read Retry-After before a retry and inspect signed-payment state first.
 
 Server ADDRESS is mandatory. NETWORK accepts base-sepolia (default) or base and controls payment only. Default mainnet settlement requires CDP_API_KEY_ID and CDP_API_KEY_SECRET. PUBLIC_URL declares the public service URL; TRUST_PROXY must match the actual proxy topology. REQUEST_TIMEOUT_MS defaults to 25000. Per-instance IP limits are 60 free API/discovery and 600 paid-route requests per minute, including quotes/retries; they are not shared across deployments.
 

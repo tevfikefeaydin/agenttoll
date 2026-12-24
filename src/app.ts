@@ -55,10 +55,12 @@ for (const paused of pausedEndpoints) {
   if (!ENDPOINTS.some(endpoint => endpoint.path === paused)) throw new Error('PAUSED_ENDPOINTS contains an unknown catalogue path');
 }
 installPaymentDiagnosticFilter(() => Boolean(requestContext.getStore()?.payment));
-const facilitatorHttp = new HTTPFacilitatorClient({
-  ...(config.useCdp ? cdpFacilitator : { url: config.facilitatorUrl }),
-  timeoutMs: Math.min(config.requestTimeoutMs, 8_000),
-});
+const facilitatorEndpoint = config.useCdp ? cdpFacilitator : { url: config.facilitatorUrl };
+const facilitatorHttp = new HTTPFacilitatorClient({ ...facilitatorEndpoint, timeoutMs: Math.min(config.requestTimeoutMs, 8_000) });
+// A submitted settlement may already be moving money. Only the request's own
+// deadline ends that wait, and settlement never starts without time to finish.
+const settlementHttp = new HTTPFacilitatorClient({ ...facilitatorEndpoint, timeoutMs: config.requestTimeoutMs });
+const SETTLE_RESERVE_MS = Math.min(5_000, Math.floor(config.requestTimeoutMs / 5));
 
 // The SDK's per-attempt timeout does not bound retries or the combined
 // verify/handler/settle operation. Reuse the request's remaining deadline.
@@ -70,10 +72,15 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
   let started: number | undefined;
   try {
     signal.throwIfAborted();
-    if (context && settling) context.settlementStarted = true;
+    if (payment && phase) payment.paymentPhase = phase;
+    if (settling && context && !context.settlementStarted) {
+      if (context.deadline !== undefined && context.deadline - Date.now() < SETTLE_RESERVE_MS) {
+        throw new DOMException('Not enough time left to settle', 'TimeoutError');
+      }
+      context.settlementStarted = true;
+    }
     if (payment && phase) {
       started = Date.now();
-      payment.paymentPhase = phase;
       payment.activeFacilitator = { phase, started };
       payment[settling ? 'facilitatorSettleCalls' : 'facilitatorVerifyCalls']++;
     }
@@ -95,6 +102,7 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
         const reason = settling ? response.errorReason : response.invalidReason;
         payment.paymentReason = declineReason(reason, settling);
         payment.paymentDiagnostic = providerDiagnostic(reason);
+        if (payment.paymentReason === 'settlement_pending') payment.settlementTransaction = publicTransaction(response.transaction);
       }
     }
     return result;
@@ -109,7 +117,10 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
       }
       // SDK error paths may echo messages. Forward only fixed, allowlisted reasons.
       if (error instanceof VerifyError) throw new VerifyError(error.statusCode, { isValid: false, invalidReason: reason });
-      throw new SettleError(error.statusCode, { success: false, errorReason: reason, transaction: '', network: CHAIN });
+      // A pending transfer was broadcast, so it may still succeed. The SDK asks about it once more by its hash.
+      const transaction = reason === 'settlement_pending' ? publicTransaction(error.transaction) : null;
+      if (payment && transaction) payment.settlementTransaction = transaction;
+      throw new SettleError(error.statusCode, { success: false, errorReason: reason, transaction: transaction ?? '', network: CHAIN });
     }
     const name = error instanceof Error ? error.name : '';
     const timeout = name === 'TimeoutError' || name === 'FacilitatorTimeoutError';
@@ -117,7 +128,8 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
     if (context) context.facilitatorFailure = safe;
     if (payment) payment.paymentReason = signal.aborted && signal.reason?.name === 'AbortError' ? 'client_disconnected' : timeout ? 'request_timeout' : 'facilitator_unavailable';
     if (payment) payment.paymentDiagnostic = payment.paymentReason === 'client_disconnected' ?
-      { version: 1, code: 'client_disconnected' } : facilitatorExceptionDiagnostic(error);
+      { version: 1, code: 'client_disconnected' } :
+      phase && started === undefined ? { version: 1, code: 'request_deadline' } : facilitatorExceptionDiagnostic(error);
     throw safe;
   } finally {
     if (payment && started !== undefined) {
@@ -129,7 +141,7 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
 const facilitatorClient: FacilitatorClient = {
   getSupported: () => facilitatorCall(() => facilitatorHttp.getSupported()),
   verify: (payload, requirements) => facilitatorCall(() => facilitatorHttp.verify(payload, requirements), 'verify'),
-  settle: (payload, requirements) => facilitatorCall(() => facilitatorHttp.settle(payload, requirements), 'settle', requirements),
+  settle: (payload, requirements) => facilitatorCall(() => settlementHttp.settle(payload, requirements), 'settle', requirements),
 };
 
 const app = express();
@@ -160,13 +172,14 @@ app.use((req, res, next) => {
   let responseCode: string | null = null;
   const controller = new AbortController();
   const context: RequestContext = { requestId: randomUUID(), signal: controller.signal, upstreamCalls: 0,
-    cacheHits: 0, cacheMisses: 0, coalescedLoads: 0, payment };
+    cacheHits: 0, cacheMisses: 0, coalescedLoads: 0, payment, deadline: Date.now() + config.requestTimeoutMs };
   res.setHeader("X-Request-Id", context.requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   const originalJson = res.json.bind(res);
   // x402 can send facilitator errors directly, without Express's error handler.
   res.json = (body: unknown) => {
-    const upstreamFailure = context.facilitatorFailure ?? (context.signal.aborted ? context.signal.reason : undefined);
+    const upstreamFailure = context.facilitatorFailure ?? (context.signal.aborted ? context.signal.reason : undefined) ??
+      (payment.paymentReason === 'settlement_pending' ? new DOMException('Settlement is not confirmed yet', 'TimeoutError') : undefined);
     const structured = body && typeof body === "object" && "requestId" in body && body.requestId === context.requestId;
     if (res.statusCode >= 400 && (upstreamFailure || (res.statusCode !== 402 && !structured))) {
       const result = errorResponse(upstreamFailure ?? { status: res.statusCode }, context.requestId);
@@ -175,8 +188,14 @@ app.use((req, res, next) => {
       body = result.body;
       if (context.settlementStarted) {
         res.removeHeader("Retry-After");
-        body = { ...result.body, error: "Payment settlement could not be confirmed; inspect your receipt and wallet before retrying", retryable: false, retryAfter: null, paymentOutcome: "unknown" };
+        // The SDK labels every failed attempt success:false. Clients read that as "not charged".
+        res.removeHeader("PAYMENT-RESPONSE");
+        body = { ...result.body, error: "Payment settlement could not be confirmed; inspect your receipt and wallet before retrying", retryable: false, retryAfter: null, paymentOutcome: "unknown",
+          ...(payment.settlementTransaction ? { settlementTransaction: payment.settlementTransaction } : {}) };
       }
+    } else if (res.statusCode === 402 && context.settlementStarted) {
+      body = { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED",
+        reason: payment.paymentReason, retryable: false, retryAfter: null, paymentOutcome: "declined", requestId: context.requestId };
     }
     // The v2 SDK sends its quote in PAYMENT-REQUIRED and defaults to an empty
     // JSON body. Mirror that exact quote for clients and crawlers reading JSON.
@@ -187,7 +206,7 @@ app.use((req, res, next) => {
       body = decodePaymentRequiredHeader(requiredHeader);
     }
     if (body && typeof body === "object" && "code" in body && typeof body.code === "string" &&
-      ['BAD_REQUEST', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'REQUEST_TIMEOUT', 'UPSTREAM_UNAVAILABLE', 'NOT_READY', 'OVERLOADED', 'RATE_LIMITED', 'PAYMENT_UPGRADE_REQUIRED', 'MALFORMED_PAYMENT', 'ENDPOINT_PAUSED'].includes(body.code)) responseCode = body.code;
+      ['BAD_REQUEST', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'REQUEST_TIMEOUT', 'UPSTREAM_UNAVAILABLE', 'NOT_READY', 'OVERLOADED', 'RATE_LIMITED', 'PAYMENT_UPGRADE_REQUIRED', 'MALFORMED_PAYMENT', 'PAYMENT_DECLINED', 'ENDPOINT_PAUSED'].includes(body.code)) responseCode = body.code;
     return originalJson(body);
   };
   const started = Date.now();
@@ -237,11 +256,12 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT, X-AgentToll-Client");
+  // The official x402 clients also send Access-Control-Expose-Headers on the signed retry.
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT, X-AgentToll-Client, Access-Control-Expose-Headers");
   res.setHeader("Access-Control-Expose-Headers", "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Request-Id, Retry-After");
   if (req.method === "OPTIONS") { res.sendStatus(204); return; }
   // Express serves HEAD via GET. Meter it and challenge it before any data load.
-  if (req.method === "HEAD") req.method = "GET";
+  if (req.method === "HEAD") { req.method = "GET"; res.locals.bodyless = true; }
   next();
 });
 
@@ -392,6 +412,12 @@ app.use(async (req, res, next) => {
     const signal = context.signal;
     const payment = context.payment!;
     signal.throwIfAborted();
+    if (payment.paymentHeader !== 'none') {
+      // Settlement follows any answer below 400, so never pay for one that has no body.
+      if (res.locals.bodyless) return next(new BadRequestError("HEAD cannot deliver a paid answer; send the signed request with GET. No payment was processed."));
+      delete req.headers['if-none-match'];
+      delete req.headers['if-modified-since'];
+    }
     const invalid = inspectPayment(req.get('payment-signature'), req.get('x-payment'), payment);
     if (invalid) {
       payment.paymentReason = invalid;

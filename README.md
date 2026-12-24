@@ -195,7 +195,7 @@ Handler failures before settlement are not billed. A lost response or timeout af
 
 Optional query parameters do not change registered prices. Invalid inputs return 400. fundedOnly accepts the literal values true or false. The catalog and OpenAPI describe parameter limits. Selected upstream results are cached and concurrent loads are coalesced; TTLs vary, and history caches last longer than live-market caches.
 
-API GET/HEAD requests use URL parameters and payment headers, and reject request bodies with 400 and a closed connection. Encoded path parameters, case variants and one trailing slash are supported; encoded route prefixes and duplicate or encoded path separators are rejected before payment verification.
+API GET/HEAD requests use URL parameters and payment headers, and reject request bodies with 400 and a closed connection. Encoded path parameters, case variants and one trailing slash are supported; encoded route prefixes and duplicate or encoded path separators are rejected before payment verification. HEAD can read a quote, but a signed HEAD request is refused with 400 before verification because it could not carry the paid answer.
 
 ## Interpreting the data
 
@@ -225,7 +225,7 @@ For scorecards, days selects the latest N published snapshot days, not a strict 
 
 Successful data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork. Unavailable observation timestamps and ages remain null. The HTTP X-Request-Id header identifies the request.
 
-Structured API errors include error, code, retryable, retryAfter and requestId. Typical statuses are 400 for invalid input, 413 for an oversized body, 429 for rate limits, 502 for unavailable upstreams and 504 for deadlines. A settlement attempt with an unknown outcome reports paymentOutcome: "unknown" and retryable: false. Follow Retry-After when provided; do not automatically retry an ambiguous signed payment.
+Structured API errors include error, code, retryable, retryAfter and requestId. Typical statuses are 400 for invalid input, 413 for an oversized body, 429 for rate limits, 502 for unavailable upstreams and 504 for deadlines. A payment the facilitator declines at settlement returns 402 with code PAYMENT_DECLINED and a reason. A settlement attempt with an unknown outcome reports paymentOutcome: "unknown" and retryable: false without a PAYMENT-RESPONSE header, plus settlementTransaction if a transfer was already broadcast. Follow Retry-After when provided; do not automatically retry an ambiguous signed payment.
 
 The free /api/health endpoint reports liveness. /api/ready checks facilitator support and the Base RPC with a bounded probe, caches the result for 15 seconds, and returns 503 when not ready. Readiness is not a guarantee that every data provider is available.
 
