@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Privacy — AgentToll</title>
 <meta name="description" content="What AgentToll collects: no accounts, no keys, no tracking. Short-lived server logs and public onchain payment data only.">
+<link rel="canonical" href="https://agenttoll.app/privacy">
 <link rel="icon" href="/icon.png" type="image/png">
 <style>
   :root { --bg:#070B14; --text:#EAF0FA; --muted:#8A97AF; --line:rgba(138,151,175,.16); --blue:#7BA6FF; }
   * { margin:0; padding:0; box-sizing:border-box; }
   body { background:var(--bg); color:var(--text); font-family:"Segoe UI",system-ui,sans-serif; line-height:1.7; }
   .wrap { width:min(760px,100% - 44px); margin:0 auto; padding:56px 0 80px; }
-  a { color:var(--blue); text-decoration:none; } a:hover { text-decoration:underline; }
+  a { color:var(--blue); }
   h1 { font-size:2rem; letter-spacing:-.02em; margin-bottom:8px; }
   h2 { font-size:1.1rem; margin:34px 0 10px; letter-spacing:-.01em; }
   p, li { color:var(--muted); }
@@ -24,7 +25,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
   <p class="meta"><a href="/">← AgentToll</a></p>
   <h1>Privacy</h1>
   <p class="meta">Last updated 24 December 2026</p>
@@ -100,7 +101,15 @@
   fallback. Coinbase's CDP x402 facilitator verifies and settles payments and receives their
   authorization data and the requested API address, including any wallet, token or name in it. Endpoint data comes from sources including CoinGecko, GeckoTerminal,
   DexScreener, Blockscout, alternative.me, GitHub and Base RPC. Those data providers receive our
-  server's queries, including requested public token/address identifiers where needed.</p>
+  server's queries, including requested public token/address identifiers where needed:</p>
+  <ul>
+    <li><strong>Token addresses</strong> can go to GoPlus, Honeypot.is, Sourcify, Blockscout,
+      DexScreener, GeckoTerminal, DefiLlama and the public Base RPC servers mainnet.base.org,
+      PublicNode and MeowRPC. A token inspection can also send the address that created the token
+      to GoPlus, Blockscout and those RPC servers.</li>
+    <li><strong>Wallet addresses you ask about</strong> can go to Blockscout and those RPC servers,
+      and to Ankr when that optional activity source is enabled.</li>
+  </ul>
 
   <h2>Your choices</h2>
   <p>Because we hold no account data, there is no profile to export or delete. If you want a
@@ -112,6 +121,6 @@
 
   <hr>
   <p class="meta">AgentToll · agenttoll.base.eth · <a href="/terms.html">Terms</a></p>
-</div>
+</main>
 </body>
 </html>
