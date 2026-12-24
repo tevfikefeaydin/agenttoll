@@ -51,3 +51,16 @@ test("invalid sentiment values fail before they can enter the readings cache", a
   assert.equal((await getFearGreed()).value, 100);
   assert.equal(calls, 8, "invalid responses must not be cached");
 });
+
+test("an outage serves the last reading of the day with its own times, not older ones", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2033-01-01T10:00:00Z") });
+  let down = false;
+  t.mock.method(globalThis, "fetch", async () => down ? new Response(null, { status: 503 })
+    : Response.json({ data: [reading(String(Date.parse("2033-01-01T00:00:00Z") / 1000))] }));
+  const fresh = await getFearGreed();
+  down = true;
+  t.mock.timers.tick(23 * 3_600_000);
+  assert.deepEqual(await getFearGreed(), fresh);
+  t.mock.timers.tick(3_600_000);
+  await assert.rejects(getFearGreed(), /returned 503/);
+});

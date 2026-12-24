@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getMarketBrief } from "../src/services/brief.js";
+import { BadRequestError } from "../src/services/errors.js";
 import { getPrice } from "../src/services/prices.js";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -77,4 +79,29 @@ test("canonical-ID-first cache entries still return the later caller's ticker", 
   assert.equal((await getPrice("optimism")).symbol, "optimism");
   assert.equal((await getPrice("OP")).symbol, "op");
   assert.equal(calls, 1);
+});
+
+test("an asset no source knows is refused by name instead of reported as an outage", async (t) => {
+  let answer: unknown = {};
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).includes("coingecko")) return json(answer);
+    if (String(input).includes("alternative.me")) return json({ data: [{ value: "50", value_classification: "Neutral" }] });
+    return init?.body ? json({ jsonrpc: "2.0", id: JSON.parse(String(init.body)).id, result: "0x64" }) : json({}, 400);
+  });
+  const unknown = (error: unknown) => error instanceof BadRequestError && /'nosuchcoin'/.test(error.message);
+  await assert.rejects(getPrice("nosuchcoin"), unknown);
+  await assert.rejects(getMarketBrief("nosuchcoin"), unknown, "the brief names the asset it could not price");
+  const outage = (error: unknown) => !(error instanceof BadRequestError);
+  await assert.rejects(getPrice("ada"), outage, "a ticker of our own list exists even if CoinGecko answers {}");
+  answer = { status: { error_code: 429 } };
+  await assert.rejects(getPrice("nosuchcoin"), outage);
+});
+
+test("common tickers reach their CoinGecko asset", async (t) => {
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    json({ [new URL(String(input)).searchParams.get("ids")!]: { usd: 1 } }));
+  for (const [ticker, id] of [["ada", "cardano"], ["ton", "the-open-network"], ["cbbtc", "coinbase-wrapped-btc"]]) {
+    assert.equal((await getPrice(ticker)).id, id);
+  }
 });

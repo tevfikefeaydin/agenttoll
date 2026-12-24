@@ -1,5 +1,6 @@
 import { requestContext } from "../request-context.js";
 import { fetchWithTimeout } from "./cache.js";
+import { BadRequestError } from "./errors.js";
 
 /**
  * Tries each source in order and returns the first that answers. Upstreams are
@@ -22,6 +23,8 @@ export async function fromSources<T>(label: string, sources: Source<T>[]): Promi
     try {
       return await source.load();
     } catch (err) {
+      // A source that recognized the caller's mistake has answered. No other source can fix it.
+      if (err instanceof BadRequestError) throw err;
       failures.push(`${source.name}: ${failureText(err)}`);
     }
   }
