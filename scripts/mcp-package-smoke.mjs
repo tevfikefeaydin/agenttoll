@@ -2,7 +2,7 @@
 //   --registry-version VERSION --expected-artifact DIR | --verify-artifact DIR]
 // Build/pack once, independently install and test those bytes, then publish those bytes.
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -67,7 +67,7 @@ if (values['--verify-artifact']) {
       [metadata] = JSON.parse(npm(['pack', source, '--json', '--ignore-scripts', '--prefer-online', '--registry=https://registry.npmjs.org', '--pack-destination', sandbox], values['--registry-version'] ? sandbox : path.join(root, 'mcp')));
       assert.equal(metadata.version, version);
       assert.equal(path.basename(metadata.filename), metadata.filename);
-      for (const file of ['dist/server.js', 'dist/payment-policy.js', 'dist/endpoint-manifest.js', 'dist/version.js']) {
+      for (const file of ['dist/server.js', 'dist/THIRD-PARTY-LICENSES.txt']) {
         assert.ok(metadata.files.some(entry => entry.path === file), `Missing ${file}`);
       }
       assert.ok(metadata.files.every(entry => !entry.path.startsWith('/') && !entry.path.split('/').includes('..')), 'Unsafe archive member');
@@ -77,8 +77,11 @@ if (values['--verify-artifact']) {
     const testedIntegrity = integrity(tarball);
     if (expected) assert.equal(testedIntegrity, expected.integrity, 'Registry bytes differ from tested release artifact');
     writeFileSync(path.join(sandbox, 'package.json'), JSON.stringify({ name: 'agenttoll-consumer-verification', version: '1.0.0', private: true }));
-    console.log(`Installing actual @tevfikefenew/agenttoll-mcp@${version} tarball with freshly resolved dependencies outside the repository...`);
+    console.log(`Installing actual @tevfikefenew/agenttoll-mcp@${version} tarball outside the repository...`);
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=true', '--registry=https://registry.npmjs.org', tarball]);
+    // The package must start without downloading anything else. The test client brings its own libraries afterwards.
+    assert.deepEqual(readdirSync(path.join(sandbox, 'node_modules')).filter(name => !name.startsWith('.')), ['@tevfikefenew'], 'The package installed dependencies');
+    npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org', '@modelcontextprotocol/sdk@^1.30.0', 'viem@^2.55.10']);
     const consumer = await verifyConsumer(sandbox, version);
     assert.equal(integrity(tarball), testedIntegrity, 'Tarball changed while being tested');
     const report = { package: '@tevfikefenew/agenttoll-mcp', version, filename: 'agenttoll-mcp.tgz', integrity: testedIntegrity,

@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function verifyConsumer(sandbox, version) {
-  // Resolve the consumer SDK and wallet implementation from the fresh installation too.
+  // The test client's own MCP SDK and wallet library, installed next to the package.
   const require = createRequire(path.join(sandbox, 'package.json'));
   const resolve = specifier => {
     const resolved = realpathSync(require.resolve(specifier));
@@ -111,7 +111,7 @@ export async function verifyConsumer(sandbox, version) {
       console.log(`  ${mode}: ${tools.length} tools, ${signedRetries} signed retries, remaining ${final.remainingUsdc} USDC`);
     } finally { await client.close(); }
   }
-  const lock = JSON.parse(readFileSync(path.join(sandbox, 'package-lock.json'), 'utf8'));
-  const dependencies = Object.fromEntries(Object.entries(lock.packages).filter(([name]) => /node_modules\/(?:@x402\/(?:core|evm|fetch)|viem|@modelcontextprotocol\/sdk)$/.test(name)).map(([name, data]) => [name, data.version]));
-  return { version, dependencies, cases: results };
+  const bundled = readFileSync(path.join(installedRoot, 'dist', 'THIRD-PARTY-LICENSES.txt'), 'utf8').match(/^\S+@\d\S* \(.+\)$/gm);
+  assert.ok(bundled?.some(entry => entry.startsWith('viem@')), 'Bundled packages are not listed');
+  return { version, bundled, cases: results };
 }
