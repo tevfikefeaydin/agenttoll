@@ -55,7 +55,7 @@ test('a payer is never charged without an answer or told a wrong outcome', async
   /** The log line of the latest signed request; written once the response has been sent. */
   const logged = async () => {
     await wait(20);
-    return lines.flatMap(line => line.startsWith('{') ? [JSON.parse(line)] : []).findLast(row => row.paymentSubmitted);
+    return lines.filter(line => line.startsWith('{')).map(line => JSON.parse(line)).filter(row => row.paymentSubmitted).at(-1);
   };
   const token = (n: number) => '/api/base/token/0x' + String(n).padStart(40, '0');
 
