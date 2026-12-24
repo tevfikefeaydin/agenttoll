@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isPublicText } from './automation-result.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const allowed = (kind, file) => kind === 'stats' ? file === 'data/stats.json' : /^data\/scout\/\d{4}-\d{2}-\d{2}\.json$/.test(file);
@@ -15,9 +16,11 @@ const timestamp = matches(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-
 const iso = value => timestamp(value) && Number.isFinite(Date.parse(value));
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const amount = value => Number.isFinite(value) && value >= 0;
-const list = check => value => Array.isArray(value) && value.every(check);
-const shape = fields => value => record(value) && Object.keys(value).length === Object.keys(fields).length &&
-  Object.entries(fields).every(([key, check]) => Object.hasOwn(value, key) && check(value[key]));
+// Each check keeps its parts so that refusedAt can name the one that failed.
+const list = item => Object.assign(value => Array.isArray(value) && value.every(item), { item });
+const shape = fields => Object.assign(value => record(value) && Object.keys(value).length === Object.keys(fields).length &&
+  Object.entries(fields).every(([key, check]) => Object.hasOwn(value, key) && check(value[key])), { fields });
+const nullable = check => Object.assign(value => value === null || check(value), { fields: check.fields });
 
 const publicStats = shape({
   schemaVersion: v => v === 2, network: v => v === 'base',
@@ -28,8 +31,7 @@ const publicStats = shape({
 
 // Market identifiers belong only in pool/token slots. Never accept receipt
 // hashes or wallet addresses embedded in display names or safety messages.
-const display = value => typeof value === 'string' && !/(?:[a-f0-9]{40}|@)/i.test(value);
-const safety = shape({ verdict: display, failed: list(display), warnings: list(display), unchecked: list(display) });
+const safety = shape({ verdict: isPublicText, failed: list(isPublicText), warnings: list(isPublicText), unchecked: list(isPublicText) });
 const token = matches(/^0x[a-f0-9]{40}$/i);
 const publicScout = shape({
   date: matches(/^\d{4}-\d\d-\d\d$/), at: iso, source: v => v === 'scout',
@@ -37,10 +39,10 @@ const publicScout = shape({
   summary: shape({ found: count, checked: count, unchecked: count, highRisk: count,
     caution: count, insufficientData: count, clear: count }),
   pools: list(shape({
-    name: display, pool: matches(/^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i),
-    token: v => v === null || token(v), createdAt: iso,
+    name: isPublicText, pool: matches(/^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i),
+    token: nullable(token), createdAt: iso,
     priceUsd: amount, volume24hUsd: amount, liquidityUsd: amount,
-    safety: v => v === null || safety(v),
+    safety: nullable(safety),
   })),
 });
 
@@ -62,9 +64,23 @@ function parsePublicJson(bytes) {
   throw new Error('Invalid snapshot JSON');
 }
 
+/** Where a refused value breaks its shape. Names only the schema's own fields: an unknown key can itself be private. */
+function refusedAt(check, value, at) {
+  if (check.fields && record(value)) {
+    const broken = Object.keys(check.fields).find(key => !Object.hasOwn(value, key) || !check.fields[key](value[key]));
+    return broken === undefined ? `${at} has an unknown field` : refusedAt(check.fields[broken], value[broken], `${at}.${broken}`);
+  }
+  if (check.item && Array.isArray(value)) {
+    const broken = value.findIndex(item => !check.item(item));
+    return refusedAt(check.item, value[broken], `${at}[${broken}]`);
+  }
+  return at;
+}
+
 export function validateSnapshot(kind, bytes) {
   const value = parsePublicJson(bytes);
-  if (!(kind === 'stats' ? publicStats : publicScout)(value)) throw new Error('Unsafe snapshot schema');
+  const check = kind === 'stats' ? publicStats : publicScout;
+  if (!check(value)) throw new Error(`Unsafe snapshot schema: ${refusedAt(check, value, kind)}`);
 }
 
 function git(cwd, args, check = true, env = process.env) {

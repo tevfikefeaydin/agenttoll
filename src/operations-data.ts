@@ -3,7 +3,7 @@ import { getTokenSafety } from './services/safety.js';
 import { requestContext, withSignal } from './request-context.js';
 
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
-const SCOUT_SCHEDULE_MINUTES = 7 * 60 + 23; // Existing snapshot.yml daily UTC schedule.
+const SCOUT_SCHEDULE_MINUTES = 19; // The daily UTC schedule in snapshot.yml.
 type DataCheck = { ok: boolean; status: string; error?: string; ms: number; upstreamCalls: number;
   [key: string]: unknown };
 type Loaders = { history: () => Promise<unknown>; scorecard: () => Promise<unknown>; safety: () => Promise<unknown> };

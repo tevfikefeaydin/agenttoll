@@ -191,24 +191,31 @@ class SnapshotPublishTests(unittest.TestCase):
         address = '0x' + 'd' * 40
         for kind, filename, cases in [
             ('scout', 'data/scout/2026-10-01.json', [
-                dict(SCOUT, settlement=None), dict(SCOUT, payer=address),
-                dict(SCOUT, pools=[dict(pool, safety=dict(pool['safety'], requestId='private'))]),
-                dict(SCOUT, pools=[dict(pool, name=address)]),
+                (dict(SCOUT, settlement=None), 'scout has an unknown field'),
+                (dict(SCOUT, payer=address), 'scout has an unknown field'),
+                (dict(SCOUT, pools=[dict(pool, safety=dict(pool['safety'], requestId='private'))]),
+                 'scout.pools[0].safety has an unknown field'),
+                (dict(SCOUT, pools=[pool, dict(pool, name=address)]), 'scout.pools[1].name'),
+                (dict(SCOUT, pools=[dict(pool, safety=dict(pool['safety'], warnings=['deployer', address]))]),
+                 'scout.pools[0].safety.warnings[1]'),
             ]),
             ('stats', 'data/stats.json', [
-                dict(STATS, payTo=address), dict(STATS, payers={address: {}}),
-                dict(STATS, payers={'a' * 64: {}}), dict(STATS, block=1),
-                dict(STATS, schemaVersion=1), dict(STATS, at=address),
-                dict(STATS, externalRevenueUsdc={'payer': address}),
-                {k: v for k, v in STATS.items() if k != 'externalPayers'},
+                (dict(STATS, payTo=address), 'stats has an unknown field'),
+                (dict(STATS, payers={address: {}}), 'stats has an unknown field'),
+                (dict(STATS, **{address: 1}), 'stats has an unknown field'),
+                (dict(STATS, block=1), 'stats has an unknown field'),
+                (dict(STATS, schemaVersion=1), 'stats.schemaVersion'), (dict(STATS, at=address), 'stats.at'),
+                (dict(STATS, externalRevenueUsdc={'payer': address}), 'stats.externalRevenueUsdc'),
+                ({k: v for k, v in STATS.items() if k != 'externalPayers'}, 'stats.externalPayers'),
             ]),
         ]:
-            for case in cases:
-                with self.subTest(kind=kind, case=cases.index(case)):
+            # The message names the schema's own field, never the refused key or value.
+            for number, (case, refused) in enumerate(cases):
+                with self.subTest(kind=kind, case=number):
                     self.write(self.job, filename, json.dumps(case))
                     result = self.helper('--capture', kind, '--artifact-dir', str(self.artifact), check=False)
                     self.assertEqual(result.returncode, 1)
-                    self.assertEqual(result.stderr.strip(), 'Unsafe snapshot schema')
+                    self.assertEqual(result.stderr.strip(), 'Unsafe snapshot schema: ' + refused)
                     self.assertFalse(self.artifact.exists())
 
     def test_invalid_and_duplicate_json_fail_without_echoing_input(self):
@@ -234,7 +241,7 @@ class SnapshotPublishTests(unittest.TestCase):
                 self.write(self.artifact, 'capture.json', json.dumps(manifest))
                 result = self.helper('--publish', str(self.artifact), check=False)
                 self.assertEqual(result.returncode, 1)
-                self.assertEqual(result.stderr.strip(), 'Unsafe snapshot schema')
+                self.assertEqual(result.stderr.strip(), f'Unsafe snapshot schema: {kind} has an unknown field')
 
 
 if __name__ == '__main__':

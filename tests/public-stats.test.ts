@@ -80,6 +80,31 @@ test("offline capture omits credentials, refuses redirects and preserves baselin
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")), baseline);
 });
 
+test("an unavailable service is asked again; an unexpected answer is not", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "public-stats-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "stats.json");
+  const capture = async (answers: (() => Response | Promise<never>)[]) => {
+    await writeFile(file, JSON.stringify(baseline));
+    let asked = 0;
+    const failure = await captureStats(file, async () => answers[Math.min(asked++, answers.length - 1)](), [0, 0])
+      .then(() => null, ({ message, temporary, since }: { message: string; temporary: boolean; since: number }) => ({ message, temporary, since }));
+    return { asked, failure };
+  };
+  const busy = () => Response.json({ error: "busy" }, { status: 503 });
+  const partial = () => Response.json({ ...api, truncated: true });
+  assert.deepEqual(await capture([busy, partial, () => Response.json(api)]), { asked: 3, failure: null });
+
+  const failed = { message: "Public stats capture failed", since: Date.parse(baseline.at) };
+  const offline = async () => { throw new TypeError("fetch failed"); };
+  for (const answer of [busy, partial, offline]) {
+    assert.deepEqual(await capture([answer]), { asked: 3, failure: { ...failed, temporary: true } });
+  }
+  for (const answer of [() => Response.json({ ...api, externalPayers: 2 }), () => new Response("{}"), () => Response.json(api, { status: 404 })]) {
+    assert.deepEqual(await capture([answer]), { asked: 1, failure: { ...failed, temporary: false } });
+  }
+});
+
 test("workflow gates preservation and publication on successful public capture", async () => {
   const workflow = await readFile(new URL("../.github/workflows/stats-snapshot.yml", import.meta.url), "utf8");
   assert.match(workflow, /node scripts\/public-stats\.mjs/);
