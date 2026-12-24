@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-24",
+  "at": "2026-12-24T14:56:59.365Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 0,
+    "insufficientData": 1,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Daughter / USDC",
+      "pool": "0x60fd43482e69fd1f9107b17fce25f2e41d27c529d19ed121309a24026515e23a",
+      "token": "0xa359dc884f5999a400c1c5890bc0bf11623db0fe",
+      "createdAt": "2026-12-24T13:09:21Z",
+      "priceUsd": 0.00203451010473472,
+      "volume24hUsd": 20007192.2312659,
+      "liquidityUsd": 2154264.8116,
+      "safety": {
+        "verdict": "insufficient-data",
+        "failed": [],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
