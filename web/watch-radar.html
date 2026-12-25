@@ -22,7 +22,7 @@
       <h2>Check the price for free</h2>
       <p>Run this unsigned request without a wallet. HTTP 402 returns a quote. Only a separately signed request can pay for data.</p>
       <pre>curl -i "https://agenttoll.app@@PATH@@"</pre>
-      <p>Start without <code>since</code>. After processing a paid response, save its <code>cursor</code>. URL-encode it as <code>?since=</code> on the next request. Each paid poll costs the same even when no pools match.</p>
+      <p>Start without <code>since</code>. After processing a paid response, save its <code>cursor</code>. URL-encode it as <code>?since=</code> on the next request. Each paid poll costs the same even when no pools match. If the provider’s listing is unavailable, the call fails without a charge: retry with the same cursor.</p>
     </section>
     <section>
       <h2>Read the result</h2>
@@ -33,7 +33,7 @@
   "cursor": "2026-08-05T13:01:33Z",
   "partial": true
 }</pre>
-      <p>This example found no pools created after the previous cursor in the current ranked sample. Liquidity filters and late indexing can hide pools. An empty result cannot rule out new launches.</p>
+      <p>This example found no pools created after the previous cursor in the current ranked sample. Liquidity filters and late indexing can hide pools. An empty result cannot rule out new launches. <code>liquidityUsd</code> is <code>null</code> while the provider has not reported it.</p>
     </section>
   </div>
   <h2>Choosing between the two APIs</h2>

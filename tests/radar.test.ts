@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getBaseTrending } from "../src/services/basetrending.js";
 import { getNewTokenRadar } from "../src/services/radar.js";
 import { getScout } from "../src/services/scout.js";
 
@@ -110,7 +111,39 @@ test("an unreadable pool is left out and disclosed without losing the new-pool l
   assert.equal(result.source, "geckoterminal-new-pools");
   assert.deepEqual(result.pools.map(p => p.pool), [listed(1), listed(4)].map(p => p.attributes.address), "a pool on both pages counts once");
   assert.equal(result.partial, true);
-  assert.match(result.note!, /^3 listed pool/);
+  assert.match(result.note!, /^2 listed pool.*creation time were left out\. 1 listed pool.*liquidity were left out\.$/);
+});
+
+test("a value the provider does not report is null, never zero", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2034-06-01T12:00:00Z"));
+  const rows = [
+    listed(1, { base_token_price_usd: null, volume_usd: { h24: null }, price_change_percentage: { h24: null }, reserve_in_usd: "20000" }),
+    listed(2, { volume_usd: undefined, price_change_percentage: undefined, reserve_in_usd: null }),
+    listed(3, { base_token_price_usd: "0.5", volume_usd: { h24: "0" }, price_change_percentage: { h24: "-3.5" } }),
+  ];
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    Response.json({ data: String(input).endsWith("page=2") ? [] : rows }));
+  const values = (pools: object[]) => pools.map((p) => {
+    const { priceUsd, volume24hUsd, change24hPct, liquidityUsd } = p as Record<string, unknown>;
+    return [priceUsd, volume24hUsd, change24hPct, liquidityUsd];
+  });
+  assert.deepEqual(values((await getBaseTrending()).pools),
+    [[null, null, null, 20000], [1, null, null, null], [0.5, 0, -3.5, 20000]]);
+  // The radar's own filter needs the liquidity, and an unknown volume ranks below a volume of zero.
+  assert.deepEqual(values((await getNewTokenRadar()).pools), [[0.5, 0, undefined, 20000], [null, null, undefined, 20000]]);
+});
+
+test("a fallback without a new pool is not sold as an empty radar", async (t) => {
+  let now = Date.parse("2034-09-01T12:00:00Z"), down = true;
+  t.mock.method(Date, "now", () => now);
+  const old = listed(1, { pool_created_at: "2030-01-01T00:00:00Z" });
+  const thin = listed(2, { pool_created_at: "2034-09-01T11:00:00Z", reserve_in_usd: "500" });
+  t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    String(input).includes("new_pools") && down ? new Response(null, { status: 404 }) : Response.json({ data: [old, thin] }));
+  for (const read of [() => getNewTokenRadar(), () => getScout()]) await assert.rejects(read, /new-pool listing is unavailable/);
+  assert.equal((await getNewTokenRadar("100")).count, 1, "a new pool among the busiest is still worth listing");
+  now += 61_000; down = false;
+  assert.equal((await getNewTokenRadar()).source, "geckoterminal-new-pools", "the fallback must not outlive the outage by minutes");
 });
 
 test("a complete listing carries no note, a lost page or the degraded listing does", async (t) => {
@@ -131,7 +164,7 @@ test("a complete listing carries no note, a lost page or the degraded listing do
   const degraded = await getNewTokenRadar();
   assert.equal(degraded.source, "geckoterminal-recent-volume");
   assert.match(degraded.note!, /new-pool listing was unavailable/);
-  now += 200_000;
+  now += 50_000;
   const scout = await getScout();
   assert.equal(scout.at, degraded.at, "the scout must state the age of the listing it was made from");
   assert.equal(scout.note, degraded.note);

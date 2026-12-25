@@ -16,6 +16,17 @@ export interface Source<T> {
 const failureText = (error: unknown) => String((error as Error)?.message ?? error)
   .replace(/(https?:\/\/[^\s/?#]+)\S*/gi, "$1").replace(/0x[0-9a-f]{8,}/gi, "0x…").replace(/[{\[].*$/s, "").slice(0, 120).trim();
 
+/** A number a provider reports, as a number or as text. Null when it is missing or unreadable, which is not zero. */
+export const reportedNumber = (value: unknown): number | null => {
+  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+/** The same for a price or a quantity, which cannot be negative. */
+export const reportedAmount = (value: unknown): number | null => {
+  const n = reportedNumber(value);
+  return n !== null && n >= 0 ? n : null;
+};
+
 /** `label` goes to the logs: name the data, never the wallet, token or symbol that was asked for. */
 export async function fromSources<T>(label: string, sources: Source<T>[]): Promise<T> {
   const failures: string[] = [];

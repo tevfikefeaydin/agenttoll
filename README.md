@@ -206,7 +206,7 @@ Free supplemental safety sources provide address-risk screening, verified interf
 
 Portfolio indexer scans stop after three pages or when the indexed tail falls below the $1 source read floor. Lowering `minValue` changes the display filter, not this source scan bound. Any unread provider pages mark the response partial; totals and unpriced counts describe observed holdings only, and the number of unseen tokens remains unknown. Sentiment responses preserve the provider's observation timestamp separately from their fetch time, including when served from cache.
 
-Address-to-Basename results are forward-resolved back to the original address. A wallet with an EIP-7702 delegation is reported as a wallet, not a contract; delegatedTo names the contract. Fresh pools cover Uniswap v4; token attribution can be null, ages are estimates from block height, and funded records observed liquidity events rather than a USD liquidity valuation.
+Address-to-Basename results are forward-resolved back to the original address. When that lookup fails, address and portfolio answers return basename: null with partial: true and a note. Market values a listing provider does not report are null, not zero. A wallet with an EIP-7702 delegation is reported as a wallet, not a contract; delegatedTo names the contract. Fresh pools cover Uniswap v4; token attribution can be null, ages are estimates from block height, and funded records observed liquidity events rather than a USD liquidity valuation.
 
 ### Wallet and radar watches
 
@@ -214,11 +214,11 @@ For /api/watch/address/:address, keep the opaque cursor unchanged and pass it as
 
 The polling overlap is 120 seconds, with at most 100 remembered transaction hashes. Deduplicate by hash in the consuming agent, especially when coverage.replayPossible is true. These bounds do not cover all delayed indexing, older reorganizations or indexer gaps.
 
-The radar watch uses an ISO cursor over a ranked, liquidity-filtered listing. Its coverage is always partial: an omitted or late-indexed pool can be missed. The price-alert watch reports a threshold result and has no cursor.
+The radar watch uses an ISO cursor over a ranked, liquidity-filtered listing. Its coverage is always partial: an omitted or late-indexed pool can be missed. A pool whose liquidity is not reported yet is included with liquidityUsd: null. While the new-pool listing is unavailable the call fails without a charge; retry with the same cursor. If only its second page is missing, the cursor stays in place and the next poll can repeat pools, so deduplicate by pool address. The price-alert watch reports a threshold result and has no cursor.
 
 ### Published history and scorecards
 
-The snapshot workflow writes selected scout observations to [data/scout/](data/scout/) and publishes them in git. History reads pin the index and snapshot bytes to one immutable revision, exposed through provenance.revision and commit/raw links. The payment transaction is a settlement record; it does not authenticate snapshot contents or prove capture time.
+The snapshot workflow writes selected scout observations to [data/scout/](data/scout/) and publishes them in git. History reads pin the index and snapshot bytes to one immutable revision, exposed through provenance.revision and commit/raw links. The payment transaction is a settlement record; it does not authenticate snapshot contents or prove capture time. Newer snapshots record the provider listing they were read from, and partial with a note when that listing was incomplete; older files record neither.
 
 For scorecards, days selects the latest N published snapshot days, not a strict calendar lookback. Tokens use their first sighting in that selected window, so holding periods vary. Coverage reports missing snapshots, unassessed pools and unavailable quotes. Price changes and outcomes stay null when unavailable. liquidityGone=true means observed liquidity below $100 in the selected provider pair; it is not proof that all liquidity vanished. Medians use only priced observations. These selected samples are not an exhaustive record of Base launches.
 

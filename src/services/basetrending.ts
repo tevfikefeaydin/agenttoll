@@ -1,15 +1,15 @@
 import { cached } from "./cache.js";
-import { fetchJsonRetrying, fromSources } from "./sources.js";
+import { fetchJsonRetrying, fromSources, reportedAmount, reportedNumber } from "./sources.js";
 import { optionalInt } from "./params.js";
 
 interface Pool {
   attributes: {
     name: string;
     address: string;
-    base_token_price_usd: string;
-    volume_usd: { h24: string };
-    price_change_percentage: { h24: string };
-    reserve_in_usd: string;
+    base_token_price_usd?: unknown;
+    volume_usd?: { h24?: unknown };
+    price_change_percentage?: { h24?: unknown };
+    reserve_in_usd?: unknown;
   };
 }
 
@@ -18,10 +18,11 @@ interface BaseTrending {
   pools: {
     name: string;
     pool: string;
-    priceUsd: number;
-    volume24hUsd: number;
-    change24hPct: number;
-    liquidityUsd: number;
+    /** These four are null when the provider does not report them. */
+    priceUsd: number | null;
+    volume24hUsd: number | null;
+    change24hPct: number | null;
+    liquidityUsd: number | null;
   }[];
   source: string;
   at: string;
@@ -34,10 +35,10 @@ const shape = (data: Pool[], source: string): BaseTrending => ({
   pools: data.map(({ attributes: a }) => ({
     name: a.name,
     pool: a.address,
-    priceUsd: Number(a.base_token_price_usd),
-    volume24hUsd: Number(a.volume_usd?.h24 ?? 0),
-    change24hPct: Number(a.price_change_percentage?.h24 ?? 0),
-    liquidityUsd: Number(a.reserve_in_usd ?? 0),
+    priceUsd: reportedAmount(a.base_token_price_usd),
+    volume24hUsd: reportedAmount(a.volume_usd?.h24),
+    change24hPct: reportedNumber(a.price_change_percentage?.h24),
+    liquidityUsd: reportedAmount(a.reserve_in_usd),
   })),
   source,
   at: new Date().toISOString(),
