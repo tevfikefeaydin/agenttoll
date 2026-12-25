@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-25",
+  "at": "2026-12-25T06:01:04.747Z",
+  "source": "scout",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 1,
+    "checked": 1,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 0,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "微软 / USDC 0.01%",
+      "pool": "0x3036d0a339164b57507ba3153e88a109cef65a91",
+      "token": "0x13ce70c0af7df3cbda93c306d5e6977d6f15dda2",
+      "createdAt": "2026-12-25T02:04:55Z",
+      "priceUsd": 0.000100817718296566,
+      "volume24hUsd": 16882617.5614092,
+      "liquidityUsd": 10018626.9274,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "concentration",
+          "liquidity"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes"
+        ]
+      }
+    }
+  ]
+}
