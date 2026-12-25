@@ -38,11 +38,13 @@ const QUOTE_PATHS = ENDPOINT_MANIFEST.map(({ tool, path }) => `${tool} ${path}`)
 
 function failure(status: number, body: string): string {
   if (status === 402) {
-    let answer: { reason?: unknown; error?: unknown } | null = null;
-    try { answer = JSON.parse(body); } catch { /* No reason was sent. */ }
+    // Only a signed request ends in a 402 here, and the payment client gives each of those an error text.
+    const answer = JSON.parse(body) as { reason?: string; error: string; paymentOutcome?: string };
+    const reason = answer.reason ?? answer.error;
     // A refused payment repeats the whole quote. The agent only needs to know why.
-    const reason = [answer?.reason, answer?.error].find(value => typeof value === "string") ?? "no reason given";
-    return `AgentToll returned 402: the payment was refused (${reason}).${reason === "insufficient_funds" ? " The paying wallet needs USDC on the configured network. It needs no ETH." : ""}`;
+    if (answer.paymentOutcome !== "unknown") {
+      return `AgentToll returned 402: the payment was refused (${reason}).${reason === "insufficient_funds" ? " The paying wallet needs USDC on the configured network. It needs no ETH." : ""}`;
+    }
   }
   return `AgentToll returned ${status}: ${body}`;
 }

@@ -263,6 +263,7 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
     let amount = 0n;
     let signing = false;
     let signed = false;
+    const unsettled = () => `A ${formatUsdc(amount)} USDC payment was ${signed ? "already" : "being"} signed and may still settle. Check the wallet before repeating this call.`;
     try {
       const unsigned = new Request(request, { signal: deadline.signal, redirect: "manual" });
       const response = await fetchOnce(unsigned, deadline);
@@ -300,11 +301,17 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
       const paid = await fetchOnce(new Request(request, { headers, signal: deadline.signal, redirect: "manual" }), deadline);
       if (paid.ok) { reserved -= reservation; spent += reservation; reservation = 0n; }
       // Any signed failure remains reserved. An HTTP error cannot revoke a redeemable authorization.
-      return paid;
+      if (paid.ok || await apiReason(paid.clone())) return paid;
+      // An error without the API's own reason, such as a proxy's page, leaves the payment open. Say so in the API's words.
+      const unknown = new Headers(paid.headers);
+      unknown.set("content-type", "application/json");
+      return new Response(JSON.stringify({
+        error: `${unsettled()} The API gave no reason (HTTP ${paid.status}).`, paymentOutcome: "unknown", retryable: false,
+      }), { status: paid.status, statusText: paid.statusText, headers: unknown });
     } catch (error) {
       // Before a signature nothing can be charged. After it, repeating the call can pay twice.
       if (!signed && !signing) throw error;
-      throw new Error(`${error instanceof Error ? error.message : String(error)} A ${formatUsdc(amount)} USDC payment was ${signed ? "already" : "being"} signed and may still settle. Check the wallet before repeating this call.`, { cause: error });
+      throw new Error(`${error instanceof Error ? error.message : String(error)} ${unsettled()}`, { cause: error });
     } finally {
       if (reservation && !signed && !signing) reserved -= reservation;
       deadline.close();

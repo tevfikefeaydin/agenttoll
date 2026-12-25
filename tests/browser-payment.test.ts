@@ -33,7 +33,7 @@ function browser(options: {
   testnet?: boolean; signError?: string; accountError?: string; wrongChain?: boolean;
   contract?: boolean; liveQuote?: ReturnType<typeof quote>; status?: number; reason?: string;
   changeChainOnSign?: boolean; missingNetwork?: Error; addError?: Error; quoteStatus?: number; offline?: boolean; lostAfterSigning?: boolean;
-  settlement?: { status: number; body: object };
+  settlement?: { status: number; body: object | null };
 } = {}) {
   const account = privateKeyToAccount(generatePrivateKey());
   const shown: { html: string; tone: string }[] = [];
@@ -255,9 +255,10 @@ test("a facilitator failure is shown as an error with the quoted network", async
 });
 
 for (const [name, settlement, wording] of [
-  ["declined for lack of funds", { status: 402, body: { code: "PAYMENT_DECLINED", reason: "insufficient_funds", paymentOutcome: "declined" } }, /needs USDC on Base mainnet/],
-  ["declined for another reason", { status: 402, body: { code: "PAYMENT_DECLINED", reason: "invalid_transaction_state", paymentOutcome: "declined" } }, /<code>invalid_transaction_state<\/code>\. Check your wallet/],
-  ["left unconfirmed", { status: 504, body: { code: "REQUEST_TIMEOUT", paymentOutcome: "unknown" } }, /<code>HTTP 504<\/code>\. Check your wallet/],
+  ["declined for lack of funds", { status: 402, body: { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "insufficient_funds", paymentOutcome: "declined" } }, /needs USDC on Base mainnet/],
+  ["declined for another reason", { status: 402, body: { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "invalid_transaction_state", paymentOutcome: "declined" } }, /<code>invalid_transaction_state<\/code>\. Check your wallet/],
+  ["answered by a proxy", { status: 502, body: null }, /<code>HTTP 502<\/code>\. Check your wallet/],
+  ["left unconfirmed", { status: 504, body: { error: "Payment settlement could not be confirmed", code: "REQUEST_TIMEOUT", paymentOutcome: "unknown" } }, /<code>HTTP 504<\/code>\. Check your wallet/],
 ] as const) {
   test(`a signed payment ${name} is explained and never described as free`, async () => {
     const fixture = browser({ settlement });

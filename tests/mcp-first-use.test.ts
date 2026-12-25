@@ -68,13 +68,30 @@ test("a refused payment returns its reason, not the whole quote again", async (t
   for (const [body, expected] of [
     [{ ...quote, error: "insufficient_funds" }, /refused \(insufficient_funds\)\. The paying wallet needs USDC/],
     [{ error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "invalid_transaction_state" }, /refused \(invalid_transaction_state\)\.$/],
-    [{}, /refused \(no reason given\)\.$/],
   ] as const) {
     refusal = body;
     const { failed, text } = await mcp.call("get_price", { symbol: "eth" });
     assert.equal(failed, true);
     assert.match(text, expected);
     assert.doesNotMatch(text, /x402Version/);
+  }
+});
+
+test("an error without the API's own reason says whether a signed payment can still settle", async (t) => {
+  const page = "<html>Bad Gateway</html>";
+  for (const [signed, status, body, expected] of [
+    [true, 504, "", /returned 504: .*0\.001000 USDC payment was already signed and may still settle\. Check the wallet/],
+    [true, 502, page, /returned 502: .*may still settle.*"paymentOutcome":"unknown","retryable":false/],
+    [true, 402, "{}", /returned 402: .*may still settle/],
+    [true, 502, JSON.stringify({ error: "Upstream data is unavailable", retryable: true }), /returned 502: \{"error":"Upstream data is unavailable","retryable":true\}$/],
+    [false, 502, page, /returned 502: <html>Bad Gateway<\/html>$/],
+  ] as const) {
+    globalThis.fetch = async (input, init) => new Request(input, init).headers.has("payment-signature") === signed
+      ? new Response(body, { status, headers: { "content-type": "text/html" } })
+      : new Response(null, { status: 402, headers: { "payment-required": Buffer.from(JSON.stringify(quote)).toString("base64") } });
+    const { failed, text } = await (await connect(t, generatePrivateKey())).call("get_price", { symbol: "eth" });
+    assert.equal(failed, true);
+    assert.match(text, expected);
   }
 });
 
