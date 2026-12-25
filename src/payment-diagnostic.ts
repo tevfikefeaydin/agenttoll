@@ -22,6 +22,7 @@ export const providerReasonCodes = [
   'erc20_approval_tx_failed', 'invalid_eip2612_extension_format', 'eip2612_from_mismatch', 'eip2612_asset_mismatch',
   'eip2612_spender_not_permit2', 'eip2612_deadline_expired', 'unsupported_payload_type', 'invalid_transaction_state',
   'eip6492_factory_not_allowed', 'smart_wallet_deployment_failed', 'extension_echo_mismatch',
+  'settlement_pending', 'settle_exact_node_failure', 'settle_exact_evm_transaction_confirmation_timed_out', 'settle_exact_failed_onchain',
 ] as const;
 const providerCodes = new Set<string>(providerReasonCodes);
 const detailCodes = ['legacy_header', 'header_too_large', 'header_decode_failed', 'payload_not_object',
@@ -136,7 +137,7 @@ export function explainPaymentDiagnostic(reason: unknown, value: unknown) {
     'Sağlayıcı ödeme tutarını geçersiz veya tekliften farklı buldu.', 'İstemcinin birim dönüşümünü ve sunucunun teklif tutarını karşılaştır; tutar değerlerini günlüğe ekleme.');
   if (provider.includes('network') || ['invalid_scheme', 'invalid_exact_evm_scheme'].includes(provider)) return guidance('server_configuration',
     'Ödeme ağı veya ödeme yöntemi beklenen yapılandırmayla eşleşmedi.', 'Sunucunun teklifini, sağlayıcının desteklediği ağı ve istemci seçimini birlikte doğrula.');
-  if (provider.includes('simulation') || provider.includes('transaction_failed') || provider.includes('transfer_event') ||
+  if (provider.startsWith('settle') || provider.includes('simulation') || provider.includes('transaction_failed') || provider.includes('transfer_event') ||
     ['erc20_approval_tx_failed', 'smart_wallet_deployment_failed', 'invalid_transaction_state'].includes(provider)) return guidance('provider_or_network',
     'Sağlayıcı zincir işlemi, simülasyon veya transfer doğrulamasında hata bildirdi.',
     'Sağlayıcı ve zincir durumunu incele; tahsilat başladıysa sonucu kesinleştirmeden yeniden ödeme deneme.');

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { get, type IncomingMessage } from 'node:http';
+import { json } from 'node:stream/consumers';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ExactEvmScheme, toClientEvmSigner } from '@x402/evm';
 import { wrapFetchWithPayment, x402Client, x402HTTPClient } from '@x402/fetch';
@@ -15,8 +17,12 @@ test('a payer is never charged without an answer or told a wrong outcome', async
   const transaction = '0x' + 'ab'.repeat(32);
   const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   const lines: string[] = [];
-  let settle: unknown[] = [];
-  let settleMode = 'ok', providerDelay = 0;
+  const refused = (errorReason: string, hash = '', status = 400) =>
+    Response.json({ success: false, errorReason, transaction: hash, network: 'eip155:84532' }, { status });
+  const settled = () => Response.json({ success: true, transaction, network: 'eip155:84532', payer: account.address });
+  let settleCalls = 0, providerDelay = 0;
+  /** What the facilitator answers to each settle call; the last entry repeats. */
+  let settlements: (() => Response)[] = [settled];
   for (const level of ['log', 'warn', 'error'] as const) t.mock.method(console, level, (...args: unknown[]) => { lines.push(args.map(String).join(' ')); });
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
@@ -24,13 +30,7 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     if (url.endsWith('/supported')) return Response.json({ kinds: [{ x402Version: 2, scheme: 'exact', network: 'eip155:84532' }], extensions: [], signers: {} });
     if (url.endsWith('/verify')) return Response.json({ isValid: true, payer: account.address });
     if (url.endsWith('/settle')) {
-      settle.push(url);
-      if (settleMode === 'malformed') return Response.json({ odd: true });
-      if (settleMode === 'decline') return Response.json({ success: false, errorReason: 'insufficient_funds', transaction: '', network: 'eip155:84532' }, { status: 400 });
-      if (settleMode === 'pending' || (settleMode === 'pending-once' && settle.length === 1)) {
-        return Response.json({ success: false, errorReason: 'settlement_pending', transaction, network: 'eip155:84532' }, { status: 400 });
-      }
-      return Response.json({ success: true, transaction, network: 'eip155:84532', payer: account.address });
+      return settlements[Math.min(settleCalls++, settlements.length - 1)]();
     }
     if (url.includes('geckoterminal')) {
       await wait(providerDelay);
@@ -46,11 +46,16 @@ test('a payer is never charged without an answer or told a wrong outcome', async
   t.after(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
   const client = new x402Client().register('eip155:84532', new ExactEvmScheme(toClientEvmSigner(account)));
   const http = new x402HTTPClient(client);
-  const pay = async (path: string, init: RequestInit = {}) => {
-    settle = [];
+  const sign = async (path: string) => {
+    settleCalls = 0;
     const quote = await (await nativeFetch(base + path)).json();
-    const signed = http.encodePaymentSignatureHeader(await client.createPaymentPayload(quote));
-    return nativeFetch(base + path, { ...init, headers: { ...signed, ...init.headers } });
+    return http.encodePaymentSignatureHeader(await client.createPaymentPayload(quote));
+  };
+  const pay = async (path: string, answers = [settled], init: RequestInit = {}) => {
+    settlements = answers;
+    const response = await nativeFetch(base + path, { ...init, headers: await sign(path) });
+    settlements = [settled];
+    return response;
   };
   /** The log line of the latest signed request; written once the response has been sent. */
   const logged = async () => {
@@ -65,7 +70,7 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     providerDelay = 0;
     const body = await response.json();
     assert.equal(response.status, 504);
-    assert.equal(settle.length, 0, 'the payer must not be charged for an answer that cannot arrive');
+    assert.equal(settleCalls, 0, 'the payer must not be charged for an answer that cannot arrive');
     assert.equal(body.retryable, true);
     assert.equal(body.paymentOutcome, undefined);
     const row = await logged();
@@ -73,35 +78,37 @@ test('a payer is never charged without an answer or told a wrong outcome', async
       ['submitted', 'settle', 'request_timeout', 0, 'request_deadline']);
   });
   await t.test('an unconfirmed settlement carries no contradicting receipt', async () => {
-    settleMode = 'malformed';
-    const response = await pay('/api/gas');
-    settleMode = 'ok';
+    const response = await pay('/api/gas', [() => Response.json({ odd: true })]);
     assert.equal(response.status, 502);
     assert.equal(response.headers.get('payment-response'), null);
     assert.notEqual((await http.processResponse(response.clone())).paymentStatus, 'settle_failed');
     assert.equal((await response.json()).paymentOutcome, 'unknown');
   });
   await t.test('a broadcast but unconfirmed transfer is reconciled once, then reported as unknown', async () => {
-    settleMode = 'pending-once';
-    const recovered = await pay('/api/gas');
+    const pending = () => refused('settlement_pending', transaction);
+    const recovered = await pay('/api/gas', [pending, settled]);
     assert.equal(recovered.status, 200);
-    assert.equal(settle.length, 2);
-    settleMode = 'pending';
-    const response = await pay('/api/gas');
-    settleMode = 'ok';
-    const body = await response.json();
-    assert.equal(response.status, 504);
-    assert.equal(body.paymentOutcome, 'unknown');
-    assert.equal(body.retryable, false);
-    assert.equal(body.settlementTransaction, transaction);
-    assert.equal(response.headers.get('payment-response'), null);
-    const row = await logged();
-    assert.deepEqual([row.paymentStage, row.paymentReason, row.settlementTransaction], ['unknown', 'settlement_pending', transaction]);
+    assert.equal(settleCalls, 2);
+    // What the facilitator says about the second try does not take the first transfer back.
+    const outcomes: [string, (() => Response)[], number][] = [
+      ['still pending', [pending], 2],
+      ['nonce already used', [pending, () => refused('invalid_exact_evm_nonce_already_used')], 2],
+      ['refused without an error status', [() => refused('settlement_pending', transaction, 200), () => refused('invalid_payload', '', 200)], 2],
+      ['confirmation timed out', [() => refused('settle_exact_evm_transaction_confirmation_timed_out', transaction), () => refused('invalid_payload')], 2],
+      ['node failure', [() => refused('settle_exact_node_failure', transaction, 200)], 1],
+    ];
+    for (const [name, answers, calls] of outcomes) {
+      const response = await pay('/api/gas', answers);
+      const body = await response.json();
+      assert.deepEqual([response.status, body.paymentOutcome, body.retryable, body.settlementTransaction], [504, 'unknown', false, transaction], name);
+      assert.equal(response.headers.get('payment-response'), null, name);
+      assert.equal(settleCalls, calls, name);
+      const row = await logged();
+      assert.deepEqual([row.paymentStage, row.paymentReason, row.settlementTransaction], ['unknown', 'settlement_pending', transaction], name);
+    }
   });
   await t.test('a declined settlement explains itself in the body', async () => {
-    settleMode = 'decline';
-    const response = await pay('/api/gas');
-    settleMode = 'ok';
+    const response = await pay('/api/gas', [() => refused('insufficient_funds')]);
     const body = await response.json();
     assert.equal(response.status, 402);
     assert.equal(body.code, 'PAYMENT_DECLINED');
@@ -109,12 +116,14 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     assert.equal(body.requestId, response.headers.get('x-request-id'));
   });
   await t.test('requests that cannot carry a body are not settled', async () => {
-    const head = await pay('/api/gas', { method: 'HEAD' });
+    const head = await pay('/api/gas', undefined, { method: 'HEAD' });
     assert.equal(head.status, 400);
-    assert.equal(settle.length, 0);
-    const conditional = await pay('/api/gas', { headers: { 'If-None-Match': '*' } });
-    assert.equal(conditional.status, 200);
-    assert.equal((await conditional.json()).latestBlock, 100);
+    assert.equal(settleCalls, 0);
+    // fetch adds "Cache-Control: no-cache" to a conditional request, which would hide an empty 304.
+    const headers = { ...await sign('/api/gas'), 'If-None-Match': '*' };
+    const conditional = await new Promise<IncomingMessage>((resolve, reject) => { get(base + '/api/gas', { headers }, resolve).on('error', reject); });
+    assert.equal(conditional.statusCode, 200);
+    assert.equal((await json(conditional) as { latestBlock: number }).latestBlock, 100);
   });
   await t.test('preflight allows every header the official browser client sends', async () => {
     const sent: string[][] = [];

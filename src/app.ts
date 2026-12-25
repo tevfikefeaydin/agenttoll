@@ -40,7 +40,7 @@ import { requestContext, withSignal, type RequestContext } from "./request-conte
 import { cached } from "./services/cache.js";
 import { baseRpc } from "./services/sources.js";
 import { canonicalRoute, installPaymentDiagnosticFilter } from "./telemetry.js";
-import { declineReason, inspectPayment, paymentSnapshot, paymentTelemetry, publicPayer, publicTransaction, sanitizedClient, settledRequirements } from "./payment-telemetry.js";
+import { declineReason, inspectPayment, paymentSnapshot, paymentTelemetry, publicPayer, publicTransaction, sanitizedClient, settledRequirements, type PaymentReason } from "./payment-telemetry.js";
 import { facilitatorExceptionDiagnostic, providerDiagnostic, requirementsDiagnostic } from './payment-diagnostic.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -69,6 +69,13 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
   const signal = context?.signal ?? AbortSignal.timeout(config.requestTimeoutMs);
   const payment = context?.payment;
   const settling = phase === 'settle';
+  // A pending transfer was broadcast and may still succeed. A later refusal, such as
+  // "nonce already used", does not take it back: only a success settles the question.
+  const refusal = (value: unknown, transaction: unknown): PaymentReason => {
+    const reason = payment?.paymentReason === 'settlement_pending' ? payment.paymentReason : declineReason(value, settling);
+    if (payment && reason === 'settlement_pending') payment.settlementTransaction = publicTransaction(transaction) ?? payment.settlementTransaction;
+    return reason;
+  };
   let started: number | undefined;
   try {
     signal.throwIfAborted();
@@ -100,9 +107,8 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
         }
       } else {
         const reason = settling ? response.errorReason : response.invalidReason;
-        payment.paymentReason = declineReason(reason, settling);
+        payment.paymentReason = refusal(reason, response.transaction);
         payment.paymentDiagnostic = providerDiagnostic(reason);
-        if (payment.paymentReason === 'settlement_pending') payment.settlementTransaction = publicTransaction(response.transaction);
       }
     }
     return result;
@@ -110,17 +116,18 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
     // Structured payment declines belong to x402's 402 response path.
     // Only transport/protocol failures should become sanitized upstream errors.
     if (error instanceof VerifyError || error instanceof SettleError) {
-      const reason = declineReason(error instanceof VerifyError ? error.invalidReason : error.errorReason, settling);
+      const provided = error instanceof VerifyError ? error.invalidReason : error.errorReason;
+      const transaction = error instanceof SettleError ? publicTransaction(error.transaction) : null;
+      const reason = refusal(provided, transaction);
       if (payment) {
         payment.paymentReason = reason;
-        payment.paymentDiagnostic = providerDiagnostic(error instanceof VerifyError ? error.invalidReason : error.errorReason, error.statusCode);
+        payment.paymentDiagnostic = providerDiagnostic(provided, error.statusCode);
       }
       // SDK error paths may echo messages. Forward only fixed, allowlisted reasons.
       if (error instanceof VerifyError) throw new VerifyError(error.statusCode, { isValid: false, invalidReason: reason });
-      // A pending transfer was broadcast, so it may still succeed. The SDK asks about it once more by its hash.
-      const transaction = reason === 'settlement_pending' ? publicTransaction(error.transaction) : null;
-      if (payment && transaction) payment.settlementTransaction = transaction;
-      throw new SettleError(error.statusCode, { success: false, errorReason: reason, transaction: transaction ?? '', network: CHAIN });
+      // The SDK asks once more about a pending transfer that has a hash.
+      throw new SettleError(error.statusCode, { success: false, errorReason: reason,
+        transaction: reason === 'settlement_pending' ? transaction ?? '' : '', network: CHAIN });
     }
     const name = error instanceof Error ? error.name : '';
     const timeout = name === 'TimeoutError' || name === 'FacilitatorTimeoutError';

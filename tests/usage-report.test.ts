@@ -79,12 +79,16 @@ test('quotes and signed failures do not become revenue and remain visible by end
     receipt(1, { ...noReceipt, status: 402, paymentStage: 'quote', paymentSubmitted: false,
       paymentHeader: 'none', protocolVersion: 'none', paymentPhase: 'parse', paymentReason: 'payment_required', facilitatorVerifyCalls: 0 }),
     receipt(2, { ...noReceipt, status: 402, paymentStage: 'rejected', paymentPhase: 'verify', paymentReason: 'verification_declined' }),
+    // Broadcast but never confirmed: the log keeps the hash and no amount.
+    receipt(3, { status: 504, paymentStage: 'unknown', paymentReason: 'settlement_pending',
+      settlementAmount: undefined, settlementAsset: undefined, settlementNetwork: undefined }),
   ]);
-  assert.deepEqual(report.requests, { quotes: 1, signedSubmissions: 1 });
-  assert.equal(report.failures.total, 1);
+  assert.deepEqual(report.requests, { quotes: 1, signedSubmissions: 2 });
+  assert.equal(report.failures.total, 2);
+  assert.equal(report.settlements.unresolved.totalRecords, 0);
   assert.equal(report.settlements.usdc.total, '0.000000');
   assert.equal(report.byEndpoint[0].quotes, 1);
-  assert.equal(report.byEndpoint[0].signedFailures, 1);
+  assert.equal(report.byEndpoint[0].signedFailures, 2);
   assert.equal(report.daily[0].external.wallets, 0);
 });
 
