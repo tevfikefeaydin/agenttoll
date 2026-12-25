@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { cached, fetchWithTimeout } from "./cache.js";
+import { reportedAmount } from "./sources.js";
 import { badRequest } from "./errors.js";
 import { optionalInt, validateSnapshotDate } from "./params.js";
 import { requestContext } from "../request-context.js";
@@ -23,15 +24,19 @@ interface SnapshotPool {
   pool: string;
   token: string | null;
   createdAt: string;
-  priceUsd: number;
+  priceUsd: number | null;
   liquidityUsd: number;
-  volume24hUsd: number;
+  volume24hUsd: number | null;
   safety: { verdict: string; failed: string[]; warnings: string[]; unchecked: string[] } | null;
 }
 
 interface Snapshot {
   date: string;
   at: string;
+  /** The provider listing the day was read from, and what was missing from it. The older files do not record either. */
+  listing?: string;
+  partial?: true;
+  note?: string;
   summary: Record<string, number>;
   pools: SnapshotPool[];
 }
@@ -102,14 +107,7 @@ export async function getRadarHistory(dateRaw?: string) {
 /** Current prices for a set of tokens, one batched request. */
 interface CurrentPrice { priceUsd: number | null; liquidityUsd: number | null; source: string; pool: string | null }
 
-const positive = (value: unknown): number | null => {
-  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
-  return Number.isFinite(n) && n > 0 ? n : null;
-};
-const liquidity = (value: unknown): number | null => {
-  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
+const positive = (value: unknown): number | null => reportedAmount(value) || null;
 
 // Retry only transient transport/gateway failures once. Rate limits, access
 // denials and explicit Retry-After responses defer to the next cached refresh.
@@ -156,7 +154,7 @@ async function currentPrices(tokens: string[], snapshotPools: SnapshotPool[]) {
       if (!p || typeof p !== "object" || typeof p.baseToken?.address !== "string") continue;
       const addr = p.baseToken.address.toLowerCase();
       const price = positive(p.priceUsd);
-      const liq = liquidity(p.liquidity?.usd);
+      const liq = reportedAmount(p.liquidity?.usd);
       if (!addr || !batch.includes(addr) || (p.chainId && p.chainId !== "base")) continue;
       const prev = out.get(addr);
       if (!prev || (liq ?? -1) > (prev.liquidityUsd ?? -1) ||
@@ -196,7 +194,7 @@ async function currentPrices(tokens: string[], snapshotPools: SnapshotPool[]) {
           const token = id.slice(5).toLowerCase();
           if (!missing.has(token) || !snapshotPools.some(p => typeof p.pool === "string" && p.pool.toLowerCase() === pool && typeof p.token === "string" && p.token.toLowerCase() === token)) continue;
           const priceUsd = positive(attributes?.[`${side}_token_price_usd`]);
-          const liquidityUsd = liquidity(attributes?.reserve_in_usd);
+          const liquidityUsd = reportedAmount(attributes?.reserve_in_usd);
           const previous = out.get(token);
           if (!previous || (liquidityUsd ?? -1) > (previous.liquidityUsd ?? -1) ||
             (liquidityUsd === previous.liquidityUsd && previous.priceUsd === null && priceUsd !== null)) {
@@ -246,7 +244,7 @@ export async function getScorecard(daysRaw?: string) {
     let poolsWithoutToken = 0;
 
     // First sighting wins: a token seen on day 1 and day 3 is judged from day 1.
-    const seen = new Map<string, { date: string; name: string; verdict: string; thenPriceUsd: number; thenLiquidityUsd: number }>();
+    const seen = new Map<string, { date: string; name: string; verdict: string; thenPriceUsd: number | null; thenLiquidityUsd: number }>();
     for (const [i, snap] of snapshots.entries()) {
       const date = window[i];
       for (const pool of snap?.pools ?? []) {
@@ -259,7 +257,7 @@ export async function getScorecard(daysRaw?: string) {
           date,
           name: pool.name,
           verdict: pool.safety?.verdict ?? "unassessed",
-          thenPriceUsd: pool.priceUsd,
+          thenPriceUsd: positive(pool.priceUsd),
           thenLiquidityUsd: pool.liquidityUsd,
         });
       }
@@ -276,7 +274,7 @@ export async function getScorecard(daysRaw?: string) {
       // The threshold describes only the deepest observed provider pair.
       const gone = cur?.liquidityUsd == null ? null : cur.liquidityUsd < 100;
       const changePct =
-        gone === false && cur?.priceUsd != null && positive(then.thenPriceUsd) !== null
+        gone === false && cur?.priceUsd != null && then.thenPriceUsd !== null
           ? ((cur.priceUsd - then.thenPriceUsd) / then.thenPriceUsd) * 100 : null;
       const measuredChange = changePct !== null && Number.isFinite(changePct) ? changePct : null;
       changes.set(token, measuredChange);
@@ -285,7 +283,7 @@ export async function getScorecard(daysRaw?: string) {
         name: then.name,
         flaggedOn: then.date,
         verdictThen: then.verdict,
-        liquidityThenUsd: liquidity(then.thenLiquidityUsd) === null ? null : Math.round(then.thenLiquidityUsd),
+        liquidityThenUsd: reportedAmount(then.thenLiquidityUsd) === null ? null : Math.round(then.thenLiquidityUsd),
         liquidityNowUsd: cur?.liquidityUsd == null ? null : Math.round(cur.liquidityUsd),
         priceSource: cur?.source ?? null,
         pricePool: cur?.pool ?? null,

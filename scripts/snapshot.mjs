@@ -27,16 +27,18 @@ const captures = () => fs.readdirSync(DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.js
 function validateScout(scout) {
   const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+  const amount = (value) => Number.isFinite(value) && value >= 0;
   const strings = (value) => Array.isArray(value) && value.every((entry) => typeof entry === "string");
   const validPool = (pool) => object(pool) && typeof pool.name === "string" &&
     typeof pool.pool === "string" && /^0x(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/.test(pool.pool) &&
     (pool.token === null || (typeof pool.token === "string" && /^0x[0-9a-fA-F]{40}$/.test(pool.token))) &&
-    timestamp(pool.createdAt) && [pool.priceUsd, pool.liquidityUsd, pool.volume24hUsd].every((value) => Number.isFinite(value) && value >= 0) &&
+    timestamp(pool.createdAt) && amount(pool.liquidityUsd) &&
+    [pool.priceUsd, pool.volume24hUsd].every((value) => value === null || amount(value)) && // null: not reported
     (pool.safety === null || (object(pool.safety) &&
       ["high-risk", "caution", "insufficient-data", "clear"].includes(pool.safety.verdict) &&
       strings(pool.safety.failed) && strings(pool.safety.warnings) && strings(pool.safety.unchecked)));
   const counters = ["found", "checked", "unchecked", "highRisk", "caution", "insufficientData", "clear"];
-  if (!object(scout) || !timestamp(scout.at) ||
+  if (!object(scout) || !timestamp(scout.at) || typeof scout.source !== "string" ||
       !Array.isArray(scout.pools) || scout.pools.length > 4 || scout.pools.some((pool) => !validPool(pool)) ||
       !object(scout.summary) || counters.some((name) => !Number.isSafeInteger(scout.summary[name]) || scout.summary[name] < 0) ||
       scout.summary.found !== scout.pools.length || scout.summary.checked + scout.summary.unchecked !== scout.pools.length ||
@@ -92,6 +94,9 @@ try {
     date,
     at: scout.at,
     source: "scout",
+    // Which provider listing the pools came from, and what was missing from it that day.
+    listing: text(scout.source),
+    ...(scout.partial ? { partial: true, note: text(scout.note) } : {}),
     params: { minLiquidity: 15000, pools: 4 },
     summary: scout.summary,
     pools: scout.pools.map(publicPool),

@@ -18,8 +18,10 @@ const count = value => Number.isSafeInteger(value) && value >= 0;
 const amount = value => Number.isFinite(value) && value >= 0;
 // Each check keeps its parts so that refusedAt can name the one that failed.
 const list = item => Object.assign(value => Array.isArray(value) && value.every(item), { item });
-const shape = fields => Object.assign(value => record(value) && Object.keys(value).length === Object.keys(fields).length &&
-  Object.entries(fields).every(([key, check]) => Object.hasOwn(value, key) && check(value[key])), { fields });
+const optional = check => Object.assign(value => check(value), { optional: true });
+const fits = (fields, value, key) => Object.hasOwn(value, key) ? fields[key](value[key]) : fields[key].optional === true;
+const shape = fields => Object.assign(value => record(value) && Object.keys(value).every(key => Object.hasOwn(fields, key)) &&
+  Object.keys(fields).every(key => fits(fields, value, key)), { fields });
 const nullable = check => Object.assign(value => value === null || check(value), { fields: check.fields });
 
 const publicStats = shape({
@@ -41,9 +43,11 @@ const publicScout = shape({
   pools: list(shape({
     name: isPublicText, pool: matches(/^0x(?:[a-f0-9]{40}|[a-f0-9]{64})$/i),
     token: nullable(token), createdAt: iso,
-    priceUsd: amount, volume24hUsd: amount, liquidityUsd: amount,
+    priceUsd: nullable(amount), volume24hUsd: nullable(amount), liquidityUsd: amount,
     safety: nullable(safety),
   })),
+  // Not in the older files.
+  listing: optional(isPublicText), partial: optional(v => v === true), note: optional(isPublicText),
 });
 
 function parsePublicJson(bytes) {
@@ -67,7 +71,7 @@ function parsePublicJson(bytes) {
 /** Where a refused value breaks its shape. Names only the schema's own fields: an unknown key can itself be private. */
 function refusedAt(check, value, at) {
   if (check.fields && record(value)) {
-    const broken = Object.keys(check.fields).find(key => !Object.hasOwn(value, key) || !check.fields[key](value[key]));
+    const broken = Object.keys(check.fields).find(key => !fits(check.fields, value, key));
     return broken === undefined ? `${at} has an unknown field` : refusedAt(check.fields[broken], value[broken], `${at}.${broken}`);
   }
   if (check.item && Array.isArray(value)) {
