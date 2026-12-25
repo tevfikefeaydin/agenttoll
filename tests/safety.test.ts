@@ -375,6 +375,7 @@ test("a token the providers do not know yet is answered from its deployer", asyn
   assert.equal(check(result, "deployer").status, "pass");
   assert.equal(result.checks.filter((item) => item.status === "unknown").length, result.checks.length - 1);
   await assert.rejects(safety(t, { gp: false, hp: false, code: "0x" }), /unavailable/, "an outage is not sold as a new token");
+  await assert.rejects(safety(t, { gp: null, hp: false, code: "unreadable" }), /No safety check could be completed/, "nothing is sold when the deployer cannot be read either");
 });
 
 test("an address without a contract is refused as input, an unknown contract is retryable", async (t) => {

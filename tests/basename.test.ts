@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { test, type TestContext } from "node:test";
 import { decodeFunctionData, encodeAbiParameters, namehash, parseAbi } from "viem";
+import { getAddressInfo } from "../src/services/address.js";
 import { primaryName, resolveBasename } from "../src/services/basename.js";
 import { requestContext, type RequestContext } from "../src/request-context.js";
 
@@ -20,15 +21,21 @@ const address = () => `0x${(nextAddress++).toString(16).padStart(40, "0")}` as `
 
 function rpc(t: TestContext, fixture: {
   name: string; address: `0x${string}`; forwardResolver?: boolean; forwardFailure?: boolean; forwardDown?: boolean;
+  /** Reads of this function fail on every host, the last one with a JSON-RPC internal error. */
+  down?: string;
 }) {
   const calls: string[] = [];
   const forwardNode = /^[a-z0-9-]+\.base\.eth$/.test(fixture.name) ? namehash(fixture.name) : null;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     assert.ok(["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.meowrpc.com"].includes(new URL(String(input)).origin));
     const body = JSON.parse(String(init?.body));
+    if (["eth_getBalance", "eth_getTransactionCount", "eth_getCode"].includes(body.method)) return Response.json({ jsonrpc: "2.0", id: body.id, result: "0x0" });
     assert.equal(body.method, "eth_call");
     const decoded = decodeFunctionData({ abi: ABI, data: body.params[0].data });
     calls.push(decoded.functionName);
+    if (decoded.functionName === fixture.down) return String(input).includes("meowrpc")
+      ? Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32603, message: "Internal error" } })
+      : new Response("Unavailable", { status: 503 });
     let result: `0x${string}`;
     if (decoded.functionName === "name") {
       result = encodeAbiParameters([{ type: "string" }], [fixture.name]);
@@ -198,7 +205,7 @@ test("unavailable RPCs are tried only once each", async (t) => {
     calls++;
     return new Response("Unavailable", { status: 503 });
   });
-  assert.equal(await primaryName(address()), null);
+  assert.equal(await primaryName(address()), undefined);
   assert.ok(calls <= 3, `Resolver repeated the three-provider fallback: ${calls} requests`);
 });
 
@@ -229,7 +236,7 @@ test("a hanging RPC is aborted and name enrichment completes within a bounded de
   timeout.abort();
   await lookup;
   assert.equal(result.completed, true, "Hanging resolver exceeded seven seconds");
-  assert.equal(result.name, null);
+  assert.equal(result.name, undefined);
   assert.ok(aborted > 0, "The underlying RPC request must be cancelled");
 });
 
@@ -240,4 +247,22 @@ test("a failed address read is an outage, not a name without an address", async 
   const reverted = await resolveBasename("down");
   assert.equal(reverted.registered, true);
   assert.equal(reverted.address, null, "a resolver that rejects the read has no address to give");
+});
+
+test("a read that failed is never sold as a record that is not set", async (t) => {
+  for (const down of ["addr", "text"]) {
+    rpc(t, { name: "partly-down.base.eth", address: OTHER, down });
+    await assert.rejects(resolveBasename("partly-down"), Error, down);
+  }
+  for (const down of ["name", "addr"]) {
+    const queried = address();
+    rpc(t, { name: "partly-down.base.eth", address: queried, down });
+    await assert.rejects(resolveBasename(queried), Error, down);
+    assert.equal(await primaryName(queried), undefined, "null would mean that the address has no name");
+    const { basename, partial, note } = await getAddressInfo(queried);
+    assert.deepEqual([basename, partial], [null, true]);
+    assert.match(note!, /^The basename lookup failed/);
+  }
+  rpc(t, { name: "someone-else.base.eth", address: OTHER });
+  assert.equal((await getAddressInfo(address())).partial, undefined, "an address without a name of its own is a full answer");
 });

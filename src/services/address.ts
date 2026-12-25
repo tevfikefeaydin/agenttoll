@@ -1,4 +1,4 @@
-import { primaryName } from "./basename.js";
+import { BASENAME_UNREAD, primaryName } from "./basename.js";
 import { cached } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { baseRpc } from "./sources.js";
@@ -21,18 +21,19 @@ export async function getAddressInfo(address: string) {
       baseRpc<string>("eth_getBalance", [addr, "latest"]),
       baseRpc<string>("eth_getTransactionCount", [addr, "latest"]),
       baseRpc<string>("eth_getCode", [addr, "latest"]),
-      // Best-effort: an address without a primary name still returns fine.
+      // Best-effort: the rest of the answer does not depend on it.
       primaryName(addr),
     ]);
     const delegatedTo = delegateOf(code);
     return {
       chain: "base",
       address: addr,
-      basename,
+      basename: basename ?? null,
       ethBalance: Number(BigInt(balanceHex)) / 1e18,
       txCount: Number(BigInt(nonceHex)),
       isContract: code !== "0x" && !delegatedTo,
       ...(delegatedTo ? { delegatedTo } : {}),
+      ...(basename === undefined ? { partial: true, note: BASENAME_UNREAD } : {}),
       at: new Date().toISOString(),
     };
   });

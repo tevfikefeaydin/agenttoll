@@ -97,6 +97,26 @@ test("a token found here can be checked for safety right away", async (t) => {
   assert.ok(safety.unchecked.includes("honeypot"), "what could not be measured stays unchecked");
 });
 
+test("a used wallet that opened the pool counts only once it has been screened", async (t) => {
+  const inspect = async (n: number, screening: object) => {
+    mockChain(t, [initialize(n)]);
+    const chain = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+      if (input.includes("/address_security/")) return Response.json(input.includes(address(99)) ? screening : { code: 1, result: {} });
+      if (init?.body && JSON.parse(String(init.body)).method === "eth_getTransactionCount") return Response.json({ result: "0xc8" });
+      return chain(input, init);
+    });
+    return getTokenSafety(address(n));
+  };
+  const clean = Object.fromEntries(["cybercrime", "money_laundering", "financial_crime", "phishing_activities", "stealing_attack",
+    "blackmail_activities", "malicious_mining_activities", "fake_token", "gas_abuse", "darkweb_transactions", "reinit", "fake_kyc",
+    "blacklist_doubt", "fake_standard_interface", "sanctioned", "mixer", "honeypot_related_address", "number_of_malicious_contracts_created"].map(key => [key, "0"]));
+  await assert.rejects(inspect(71, { code: 4029 }), /No safety check could be completed/);
+  const flagged = await inspect(72, { code: 1, result: { ...clean, phishing_activities: "1" } });
+  assert.equal(flagged.verdict, "high-risk");
+  assert.match(flagged.checks.find(({ id }) => id === "deployer")!.detail, /risk indicators for the pool opener: phishing_activities/);
+});
+
 test("a host that has fallen behind does not set the head", async (t) => {
   mockChain(t, [initialize(30, HEAD - 50)]);
   const answer = globalThis.fetch;
