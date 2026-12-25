@@ -48,10 +48,15 @@ test("an unusable answer moves on to the next host without resting the first", a
 });
 
 test("the request's own deadline is not held against a host", async (t) => {
-  const asked = mockHosts(t, () => "hang");
+  let allHang = false;
+  const asked = mockHosts(t, host => allHang || host === HOSTS[0] ? "hang" : "0x1");
+  await baseRpc("eth_gasPrice"); // only the first host earns its rest
+  allHang = true;
   const signal = AbortSignal.timeout(1_000);
   const context = { requestId: "test", signal, upstreamCalls: 0, cacheHits: 0, cacheMisses: 0, coalescedLoads: 0 } satisfies RequestContext;
   await assert.rejects(requestContext.run(context, () => baseRpc("eth_gasPrice")));
-  await assert.rejects(baseRpc("eth_gasPrice"));
-  assert.deepEqual(asked, [HOSTS[0], ...HOSTS]);
+  allHang = false;
+  asked.length = 0;
+  await baseRpc("eth_gasPrice");
+  assert.deepEqual(asked, [HOSTS[1]]);
 });

@@ -42,7 +42,7 @@ for (const file of ["README.md", "public/llms.txt", "public/index.html", "mcp/RE
   if (!read(file).includes(`${pkg.name}@${pkg.version}`)) problems.push(`${file}: install example must pin the tested MCP version ${pkg.version}`);
 }
 const prices = ENDPOINTS.map(e => Number(e.price.slice(1)));
-for (const file of ["public/llms.txt", "README.md", "mcp/README.md", "public/index.html", "mcp/server.json"]) {
+for (const file of ["public/llms.txt", "README.md", "mcp/README.md", "public/index.html", "public/run.html", "public/openapi.json", "mcp/server.json"]) {
   const text = read(file);
   for (const match of text.matchAll(/\$0\.\d+\s*[\u2013-]\s*\$0\.\d+/g)) {
     const [lo, hi] = match[0].split(/\s*[\u2013-]\s*/).map(value => Number(value.replace("$", "")));
