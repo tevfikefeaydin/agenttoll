@@ -55,7 +55,9 @@ The root and MCP dependency audits reported zero advisories during the local 202
 
 ```bash
 npm audit --omit=dev
-npm --prefix mcp audit --omit=dev
+npm --prefix mcp audit
 ```
+
+The MCP package ships copies of the libraries it lists as development dependencies, so its audit must include them.
 
 Local tests mock external data, HTTP/RPC and settlement boundaries; successful offline tests are not a production deployment or a real-payment security certification.

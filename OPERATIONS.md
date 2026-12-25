@@ -184,7 +184,7 @@ Keep-warm pays for the endpoint that settled longest ago. A failed one steps asi
 
 ## Release and rollback
 
-Before a release, run `npm test`, `npm run typecheck`, `npm run check:generated`, `npm run build`, `npm run build --prefix mcp`, `npm run smoke:mcp`, both dependency audits, and `python -m unittest discover -s deploy/hetzner -p 'test_*.py'`. CI uses Node 22; production uses Node 24. The packaged smoke installs the actual tarball with freshly resolved dependencies outside the repository, starts its real stdio process and checks all 23 tools, keyless quotes, schema validation and payment guardrails with blocked network and ephemeral unfunded keys.
+Before a release, run `npm test`, `npm run typecheck`, `npm run check:generated`, `npm run build`, `npm run build --prefix mcp`, `npm run smoke:mcp`, both dependency audits, and `python -m unittest discover -s deploy/hetzner -p 'test_*.py'`. CI uses Node 22; production uses Node 24. The packaged smoke installs the actual tarball outside the repository, starts its real stdio process with the test client's own libraries kept out of its reach, and checks all 23 tools, keyless quotes, schema validation and payment guardrails with blocked network and ephemeral unfunded keys.
 
 MCP 0.14.0 is the first corrected release artifact. A local version string is not publication evidence: tag `mcp-v<version>` only after review, publish the same verified tarball, then download the explicit public npm version, compare SHA-512 and repeat consumer tests. The workflow retains both pre/postpublication evidence. Install examples pin the tested version; existing long-running or explicitly pinned older MCP clients require an upgrade and restart.
 

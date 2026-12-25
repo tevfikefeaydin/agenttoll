@@ -160,7 +160,7 @@ Data responses include freshness/network/request metadata; structured API errors
 
 ## Build and release
 
-The repository build synchronizes the endpoint manifest, payment policy and package version before compiling. The build then copies the MCP, x402 and wallet libraries, at the versions in mcp/package-lock.json, into one readable file, so users install nothing else. THIRD-PARTY-LICENSES.txt lists them. A security fix in one of them reaches users only with a new release; CI audits these versions.
+The repository build synchronizes the endpoint manifest, payment policy and package version before compiling. Versions up to 0.14.2 install the MCP, x402 and wallet libraries from npm. In later versions the build copies them, at the versions in mcp/package-lock.json, into one readable file, so users install nothing else, and THIRD-PARTY-LICENSES.txt lists them. A security fix in one of them then reaches users only with a new release; CI audits these versions.
 
 After changing mcp/package.json, run `npm run generate` from the repository root to synchronize runtime version data and mcp/server.json. The release workflow checks the tag, generated artifacts, tests and types, then builds MCP once. `npm run smoke:mcp -- --artifact-dir <directory>` packs that build, installs the actual archive in a fresh temporary project outside ancestor dependency trees, checks that it installs no dependencies, and tests the real stdio process. Seven offline cases cover keyless quote/budget inspection, a normal synthetic payment, and budget, recipient, price, timeout and cancellation rejection. Runtime network connections are blocked and signing uses ephemeral unfunded keys.
 
