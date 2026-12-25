@@ -1,3 +1,4 @@
+import { delegateOf } from "./address.js";
 import { cached, fetchWithTimeout } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { launcherOf } from "./fresh.js";
@@ -436,7 +437,7 @@ async function deployerFromCreator(
   const nonceHex = value(nonceResult);
   const balanceHex = value(balanceResult);
 
-  const isContract = typeof code === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(code) ? code !== "0x" : null;
+  const isContract = typeof code === "string" && /^0x(?:[0-9a-fA-F]{2})*$/.test(code) ? code !== "0x" && !delegateOf(code) : null;
   const quantity = (hex: unknown): number | null => {
     if (typeof hex !== "string" || !/^0x[0-9a-fA-F]+$/.test(hex)) return null;
     const n = Number(BigInt(hex));
@@ -556,18 +557,23 @@ export async function getTokenSafety(address: string) {
       goplus: gpResult.source, "honeypot.is": hpResult.source, "blockscout+rpc": depResult.source,
     };
 
-    if (!gp && !hp && flaggedScam !== true) {
+    // GoPlus not knowing a token is normal in its first minutes, and the chain can
+    // still say who launched it. Without that answer this is an outage, and a retry
+    // is worth more to the caller than the little we could sell them now.
+    const unmeasured = !gp && !hp && flaggedScam !== true;
+    if (unmeasured && gpResult.source.status !== "not-found") {
       throw new Error("Both safety sources are unavailable right now — please retry");
     }
 
     const tokenChecks = buildChecks(gp, hp);
-    const creatorAddress = deployerFromBlockscout?.address ?? gp?.creator_address?.toLowerCase();
+    const screen = (wallet?: string) => flaggedScam === null && wallet ? observe((issues) => addressRisk(wallet, issues)) : null;
+    let screened = deployerFromBlockscout?.address ?? gp?.creator_address?.toLowerCase();
+    let screening = screen(screened);
     // Free, bounded supplemental sources run alongside the existing RPC fallback.
     // Market size and ABI names are context only, never substitutes for LP locks
     // or permission analysis. Address-risk coverage requires explicit fields.
     const extra = Promise.all([
-      flaggedScam === null ? observe((issues) => addressRisk(addr, issues)) : null,
-      flaggedScam === null && creatorAddress ? observe((issues) => addressRisk(creatorAddress, issues)) : null,
+      screen(addr),
       tokenChecks.some(c => c.id === "owner-powers" && !c.complete) ? observe((issues) => ownerInterface(addr, issues)) : null,
       tokenChecks.some(c => c.id === "liquidity" && !c.complete) ? observe((issues) => poolEvidence(addr, issues)) : null,
     ]);
@@ -596,6 +602,8 @@ export async function getTokenSafety(address: string) {
       try {
         const launcher = await launcherOf(addr);
         if (launcher) {
+          screened = launcher.address.toLowerCase();
+          screening = screen(screened);
           const fallback = await observe((issues) => deployerFromCreator(launcher.address, flaggedScam, false, "pool-opener", issues));
           sourceStatus["fresh+rpc"] = fallback.source;
           if (fallback.value) {
@@ -608,10 +616,18 @@ export async function getTokenSafety(address: string) {
         /* keep whatever the earlier attempts concluded */
       }
     }
+    if (unmeasured && !deployer) {
+      const code = await baseRpc<string>("eth_getCode", [addr, "latest"]);
+      if (code === "0x" || delegateOf(code)) badRequest("No contract is deployed at this address on Base");
+      throw new Error("Nothing is known about this token yet — please retry");
+    }
 
-    const [tokenRiskResult, creatorRiskResult, ownerResult, poolResult] = await extra;
+    const [tokenRiskResult, ownerResult, poolResult] = await extra;
+    const creatorRiskResult = await screening;
+    const opener = deployer?.basis === "pool-opener";
+    const creatorSource = opener ? "goplus-address:pool-opener" : "goplus-address:creator";
     const extras = [
-      ["goplus-address:token", tokenRiskResult], ["goplus-address:creator", creatorRiskResult],
+      ["goplus-address:token", tokenRiskResult], [creatorSource, creatorRiskResult],
       ["sourcify", ownerResult], ["dexscreener-pools", poolResult],
     ] as const;
     for (const [name, result] of extras) if (result) sourceStatus[name] = result.source;
@@ -634,8 +650,8 @@ export async function getTokenSafety(address: string) {
     const depCheck = deployerCheck(deployer, deployerFailed, flaggedScam);
     const tokenRisk = tokenRiskResult?.value;
     const creatorRisk = creatorRiskResult?.value;
-    const riskMatchesCreator = !!deployer && deployer.address === creatorAddress;
-    for (const [subject, risk] of [["token contract", tokenRisk], ["reported creator", creatorRisk]] as const) {
+    const riskMatchesCreator = !!deployer && deployer.address === screened;
+    for (const [subject, risk] of [["token contract", tokenRisk], [opener ? "pool opener" : "reported creator", creatorRisk]] as const) {
       if (!risk) continue;
       if (risk.riskFlags.length) {
         depCheck.status = "fail";
@@ -656,8 +672,9 @@ export async function getTokenSafety(address: string) {
     ];
     const deployerSources = [...(deployerSource ? [deployerSource] : []),
       ...(flaggedScam !== null && deployerSource !== "blockscout+rpc" ? ["blockscout+rpc"] : []),
-      ...(tokenRisk ? ["goplus-address:token"] : []), ...(creatorRisk ? ["goplus-address:creator"] : [])];
+      ...(tokenRisk ? ["goplus-address:token"] : []), ...(creatorRisk ? [creatorSource] : [])];
     const checks = [...tokenChecks, makeCheck("deployer", depCheck.status, depCheck.detail, deployerSources, missingDeployer)];
+    if (checks.every((c) => c.status === "unknown")) throw new Error("No safety check could be completed right now — please retry");
     const failed = checks.filter((c) => c.status === "fail");
     const warned = checks.filter((c) => c.status === "warn");
     const incomplete = checks.filter((c) => !c.complete);
@@ -700,6 +717,7 @@ export async function getTokenSafety(address: string) {
         // flaggedScam retains the explorer's original meaning. Different provider
         // assessments live here with their subjects and coverage explicitly named.
         tokenAddressRisk: tokenRisk ?? null,
+        // About the wallet in `deployer`, whose `basis` says whether it created the token or opened its pool.
         creatorAddressRisk: creatorRisk ?? null,
         ownerInterface: ownerResult?.value ?? null,
         liquidityPools: poolResult?.value ?? null,
@@ -708,5 +726,7 @@ export async function getTokenSafety(address: string) {
         "Automated checks against public data, not investment advice. Passing every check does not make a token safe.",
       at: new Date().toISOString(),
     };
-  });
+    // A source that failed, or that does not know a new token yet, may answer in a minute.
+  }, ({ sourceStatus }) => ["goplus", "honeypot.is", "blockscout+rpc"].every((name) =>
+    ["ok", "partial"].includes(sourceStatus[name].status)) ? 300_000 : 30_000);
 }

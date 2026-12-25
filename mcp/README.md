@@ -34,6 +34,8 @@ If your client asks for a launch command, use the following instead. The process
 npx -y @tevfikefenew/agenttoll-mcp@0.14.2
 ```
 
+**First start.** The first start downloads the package, which can take half a minute. If your client gives up sooner, run the command above once in a terminal, press Ctrl+C when it says the server is ready, and restart the client. If it later says `agenttoll-mcp: not found`, that download was cut off: delete the `_npx` folder inside the directory that `npm config get cache` prints, then start again.
+
 **Upgrading from the unscoped package?** Replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart the server. The executable name and environment variables stay the same.
 
 ### Try a free price comparison
@@ -86,7 +88,19 @@ Both tools sample a ranked listing. Liquidity filters and late indexing can hide
 
 ## Configuration and payment limits
 
-To enable payments, supply a dedicated funded wallet through your client's secret store and set a finite session budget. Keep keys out of shared configuration, chat and logs. For example, set `AGENTTOLL_BUDGET_USDC` to `0.02` and `AGENTTOLL_MAX_PER_CALL_USDC` to `0.008` to cap a session at the listed cost of one Scout screen and four Radar polls.
+To enable payments, supply a dedicated funded wallet through your client's secret store and set a finite session budget. Keep keys out of shared configuration, chat and logs. The wallet needs a little USDC on Base and no ETH.
+
+Settings go in the `env` object of the `agenttoll` entry. This example caps a session at the listed cost of one Scout screen and four Radar polls:
+
+```json
+"env": {
+  "AGENT_PRIVATE_KEY": "0x...",
+  "AGENTTOLL_BUDGET_USDC": "0.02",
+  "AGENTTOLL_MAX_PER_CALL_USDC": "0.008"
+}
+```
+
+If your client can read a secret store or an environment variable, refer to that instead of writing the key in the file. Claude Code expands `"${AGENT_PRIVATE_KEY}"` in `.mcp.json`.
 
 For a self-hosted testnet service, configure `AGENTTOLL_URL`, `AGENTTOLL_NETWORK=base-sepolia` and the trusted `AGENTTOLL_RECIPIENT`. The hosted API accepts mainnet USDC only. Base data comes from mainnet even when a self-hosted service accepts testnet payments.
 
@@ -104,7 +118,7 @@ The client verifies the registered route, origin, exact USDC amount, network, as
 
 The budget is in memory per server instance. Unsigned failures release their reservation; signed failures or a still-pending signature at timeout/cancellation remain reserved because the authorization may still be redeemable. get_payment_budget reports totalUsdc, spentUsdc, reservedUsdc and remainingUsdc. Restarting creates a new budget; it does not reconcile or revoke old authorizations.
 
-x402 v2 uses PAYMENT-REQUIRED for the quote, PAYMENT-SIGNATURE for the retry and PAYMENT-RESPONSE for the receipt. Handler failures before settlement are not billed. A signed timeout or lost settlement response may have an unknown outcome; inspect the wallet/receipt before retrying.
+x402 v2 uses PAYMENT-REQUIRED for the quote, PAYMENT-SIGNATURE for the retry and PAYMENT-RESPONSE for the receipt. Handler failures before settlement are not billed. A signed timeout or lost settlement response may have an unknown outcome. Check the wallet, or the settlementTransaction in the answer if there is one, before retrying.
 
 ## Tools
 
@@ -146,9 +160,9 @@ Data responses include freshness/network/request metadata; structured API errors
 
 ## Build and release
 
-The repository build synchronizes the endpoint manifest, payment policy and package version before compiling. The published dist includes version.js, so the handshake does not depend on missing source-tree files.
+The repository build synchronizes the endpoint manifest, payment policy and package version before compiling. Versions up to 0.14.2 install the MCP, x402 and wallet libraries from npm. In later versions the build copies them, at the versions in mcp/package-lock.json, into one readable file, so users install nothing else, and THIRD-PARTY-LICENSES.txt lists them. A security fix in one of them then reaches users only with a new release; CI audits these versions.
 
-After changing mcp/package.json, run `npm run generate` from the repository root to synchronize runtime version data and mcp/server.json. The release workflow checks the tag, generated artifacts, tests and types, then builds MCP once. `npm run smoke:mcp -- --artifact-dir <directory>` packs that build, installs the actual archive in a fresh temporary project outside ancestor dependency trees, and checks the real stdio process with freshly resolved npm dependencies. Seven offline cases cover keyless quote/budget inspection, a normal synthetic payment, and budget, recipient, price, timeout and cancellation rejection. Runtime network connections are blocked and signing uses ephemeral unfunded keys.
+After changing mcp/package.json, run `npm run generate` from the repository root to synchronize runtime version data and mcp/server.json. The release workflow checks the tag, generated artifacts, tests and types, then builds MCP once. `npm run smoke:mcp -- --artifact-dir <directory>` packs that build, installs the actual archive in a fresh temporary project outside ancestor dependency trees, checks that it installs no dependencies, and tests the real stdio process. Seven offline cases cover keyless quote/budget inspection, a normal synthetic payment, and budget, recipient, price, timeout and cancellation rejection. Runtime network connections are blocked and signing uses ephemeral unfunded keys.
 
 The workflow publishes the exact verified tarball with provenance, then downloads the explicit public npm version, compares SHA-512 integrity against the tested bytes, and repeats consumer checks. A changed artifact or mismatched `mcp-v<version>` tag stops publication. Registry metadata is a separate publication; the presence of server.json does not establish a public MCP Registry listing.
 

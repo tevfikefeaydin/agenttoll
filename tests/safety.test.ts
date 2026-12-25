@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
+import { getAddressInfo } from "../src/services/address.js";
+import { BadRequestError } from "../src/services/errors.js";
 import { getTokenSafety } from "../src/services/safety.js";
 
 const CREATOR = "0x1111111111111111111111111111111111111111";
@@ -33,9 +35,9 @@ function cleanHoneypot(): Record<string, unknown> {
 async function safety(t: TestContext, fixture: {
   gp?: unknown; hp?: unknown; gpEnvelope?: unknown;
   code?: unknown; scam?: unknown; creator?: unknown;
-  explorerDown?: boolean; tokenRisk?: unknown; creatorRisk?: unknown; ownerAbi?: unknown; pools?: unknown;
+  address?: string; explorerDown?: boolean; tokenRisk?: unknown; creatorRisk?: unknown; ownerAbi?: unknown; pools?: unknown;
 } = {}) {
-  const address = `0x${(nextToken++).toString(16).padStart(40, "0")}`;
+  const address = fixture.address ?? `0x${(nextToken++).toString(16).padStart(40, "0")}`;
   const gp = fixture.gp === undefined ? cleanGoPlus() : fixture.gp;
   const hp = fixture.hp === undefined ? cleanHoneypot() : fixture.hp;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -364,4 +366,43 @@ test("creator fallback reports partially readable RPC fields as partial source c
   assert.equal(result.sourceStatus["goplus+rpc"].status, "partial");
   assert.ok(result.sourceStatus["goplus+rpc"].issues.includes("rpc.transaction-count"));
   assert.equal(check(result, "deployer").status, "unknown");
+});
+
+test("a token the providers do not know yet is answered from its deployer", async (t) => {
+  const result = await safety(t, { gp: null, hp: false, code: "0x" });
+  assert.equal(result.verdict, "insufficient-data");
+  assert.equal(result.deployer?.address, CREATOR);
+  assert.equal(check(result, "deployer").status, "pass");
+  assert.equal(result.checks.filter((item) => item.status === "unknown").length, result.checks.length - 1);
+  await assert.rejects(safety(t, { gp: false, hp: false, code: "0x" }), /unavailable/, "an outage is not sold as a new token");
+  await assert.rejects(safety(t, { gp: null, hp: false, code: "unreadable" }), /No safety check could be completed/, "nothing is sold when the deployer cannot be read either");
+});
+
+test("an address without a contract is refused as input, an unknown contract is retryable", async (t) => {
+  const unknown = { gp: null, hp: false, creator: null };
+  for (const code of ["0x", `0xef0100${"ab".repeat(20)}`]) {
+    await assert.rejects(safety(t, { ...unknown, code }), (error) => error instanceof BadRequestError && /No contract/.test(error.message));
+  }
+  await assert.rejects(safety(t, { ...unknown, code: "0x6000" }), (error) => !(error instanceof BadRequestError));
+});
+
+test("an answer that lacked a source is refreshed after 30 seconds, a full one after five minutes", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const address = `0x${"5a".repeat(20)}`;
+  assert.ok(!(await safety(t, { address, gp: false })).sources.includes("goplus"));
+  now += 31_000;
+  const full = await safety(t, { address });
+  assert.ok(full.sources.includes("goplus"));
+  now += 290_000;
+  assert.equal(await safety(t, { address, gp: false }), full);
+});
+
+test("a wallet that delegates to a contract (EIP-7702) is still a wallet", async (t) => {
+  const result = await safety(t, { code: `0xef0100${"AB".repeat(20)}` });
+  assert.equal(result.deployer?.isContract, false);
+  assert.match(check(result, "deployer").detail, /The deployer is a wallet with 30 transactions/);
+  const info = await getAddressInfo(CREATOR);
+  assert.equal(info.isContract, false);
+  assert.equal(info.delegatedTo, `0x${"ab".repeat(20)}`);
 });

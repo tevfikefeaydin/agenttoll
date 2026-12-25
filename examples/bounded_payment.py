@@ -187,6 +187,15 @@ class PaymentResponse:
         return self.body.decode("utf-8")
 
 
+def _reason(response: PaymentResponse) -> str:
+    """The API's own one-line reason, when it sent one."""
+    try:
+        error = json.loads(response.body).get("error")
+    except (ValueError, AttributeError):
+        return ""
+    return f" {error[:200]}" if isinstance(error, str) else ""
+
+
 class BoundedSafetyClient:
     def __init__(self, private_key: str | None = None, *, base_url: str = HOSTED_URL,
                  recipient: str | None = None, network: str = "base",
@@ -324,7 +333,7 @@ class BoundedSafetyClient:
         def work() -> dict:
             response = self._request(url, deadline)
             if response.status != 402:
-                raise PaymentError(f"Expected a payment quote, received HTTP {response.status}.")
+                raise PaymentError(f"Expected a payment quote, received HTTP {response.status}.{_reason(response)}")
             quote, amount = self._quote(response, url)
             return {"amountUsdc": _usdc(amount), "ceilingUsdc": _usdc(self.ceiling), "quote": quote}
 

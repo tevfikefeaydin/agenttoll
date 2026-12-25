@@ -1,8 +1,10 @@
 import { cached, fetchWithTimeout } from "./cache.js";
+import { badRequest } from "./errors.js";
 import { fromSources } from "./sources.js";
 
 // Maps common ticker symbols to CoinGecko ids; unknown symbols are passed
 // through as-is so any valid CoinGecko id works too (e.g. /api/price/degen-base).
+// The exchange fallbacks reuse the ticker, so it must mean the same asset there.
 const SYMBOL_MAP: Record<string, string> = {
   btc: "bitcoin",
   eth: "ethereum",
@@ -18,6 +20,42 @@ const SYMBOL_MAP: Record<string, string> = {
   op: "optimism",
   aero: "aerodrome-finance",
   degen: "degen-base",
+  ada: "cardano",
+  trx: "tron",
+  shib: "shiba-inu",
+  dot: "polkadot",
+  ltc: "litecoin",
+  bch: "bitcoin-cash",
+  uni: "uniswap",
+  near: "near",
+  apt: "aptos",
+  sui: "sui",
+  pepe: "pepe",
+  aave: "aave",
+  ton: "the-open-network",
+  hbar: "hedera-hashgraph",
+  xlm: "stellar",
+  atom: "cosmos",
+  fil: "filecoin",
+  icp: "internet-computer",
+  pol: "polygon-ecosystem-token",
+  etc: "ethereum-classic",
+  ldo: "lido-dao",
+  crv: "curve-dao-token",
+  inj: "injective-protocol",
+  tia: "celestia",
+  sei: "sei-network",
+  tao: "bittensor",
+  fet: "fetch-ai",
+  ena: "ethena",
+  wif: "dogwifcoin",
+  bonk: "bonk",
+  dai: "dai",
+  weth: "weth",
+  wbtc: "wrapped-bitcoin",
+  cbbtc: "coinbase-wrapped-btc",
+  cbeth: "coinbase-wrapped-staked-eth",
+  wsteth: "wrapped-steth",
 };
 
 // Reverse lookup so a CoinGecko id can still reach the exchange fallbacks.
@@ -54,7 +92,7 @@ export async function getPrice(symbol: string): Promise<Price> {
   const ticker = SYMBOL_MAP[key] ? key.toUpperCase() : TICKER_BY_ID[id];
 
   const price = await cached(`price:${id}`, 30_000, () =>
-    fromSources<Price>(`price ${key}`, [
+    fromSources<Price>("price", [
       { name: "coingecko", load: () => fromCoinGecko(key, id) },
       // The exchange fallbacks only work for assets with a listed pair.
       ...(ticker
@@ -77,6 +115,10 @@ async function fromCoinGecko(symbol: string, id: string): Promise<Price> {
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
+  // CoinGecko answers {} for an id it does not have. Asking again cannot help the caller.
+  if (data && !Object.keys(data).length && !TICKER_BY_ID[id]) {
+    badRequest(`Unknown asset '${symbol}' — use a common ticker such as btc, or the asset's CoinGecko id`);
+  }
   const entry = data[id];
   const usd = positivePrice(entry?.usd);
   return {

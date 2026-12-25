@@ -40,7 +40,7 @@ import { requestContext, withSignal, type RequestContext } from "./request-conte
 import { cached } from "./services/cache.js";
 import { baseRpc } from "./services/sources.js";
 import { canonicalRoute, installPaymentDiagnosticFilter } from "./telemetry.js";
-import { declineReason, inspectPayment, paymentSnapshot, paymentTelemetry, publicPayer, publicTransaction, sanitizedClient, settledRequirements } from "./payment-telemetry.js";
+import { declineReason, inspectPayment, paymentSnapshot, paymentTelemetry, publicPayer, publicTransaction, sanitizedClient, settledRequirements, type PaymentReason } from "./payment-telemetry.js";
 import { facilitatorExceptionDiagnostic, providerDiagnostic, requirementsDiagnostic } from './payment-diagnostic.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -55,10 +55,12 @@ for (const paused of pausedEndpoints) {
   if (!ENDPOINTS.some(endpoint => endpoint.path === paused)) throw new Error('PAUSED_ENDPOINTS contains an unknown catalogue path');
 }
 installPaymentDiagnosticFilter(() => Boolean(requestContext.getStore()?.payment));
-const facilitatorHttp = new HTTPFacilitatorClient({
-  ...(config.useCdp ? cdpFacilitator : { url: config.facilitatorUrl }),
-  timeoutMs: Math.min(config.requestTimeoutMs, 8_000),
-});
+const facilitatorEndpoint = config.useCdp ? cdpFacilitator : { url: config.facilitatorUrl };
+const facilitatorHttp = new HTTPFacilitatorClient({ ...facilitatorEndpoint, timeoutMs: Math.min(config.requestTimeoutMs, 8_000) });
+// A submitted settlement may already be moving money. Only the request's own
+// deadline ends that wait, and settlement never starts without time to finish.
+const settlementHttp = new HTTPFacilitatorClient({ ...facilitatorEndpoint, timeoutMs: config.requestTimeoutMs });
+const SETTLE_RESERVE_MS = Math.min(5_000, Math.floor(config.requestTimeoutMs / 5));
 
 // The SDK's per-attempt timeout does not bound retries or the combined
 // verify/handler/settle operation. Reuse the request's remaining deadline.
@@ -67,13 +69,25 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
   const signal = context?.signal ?? AbortSignal.timeout(config.requestTimeoutMs);
   const payment = context?.payment;
   const settling = phase === 'settle';
+  // A pending transfer was broadcast and may still succeed. A later refusal, such as
+  // "nonce already used", does not take it back: only a success settles the question.
+  const refusal = (value: unknown, transaction: unknown): PaymentReason => {
+    const reason = payment?.paymentReason === 'settlement_pending' ? payment.paymentReason : declineReason(value, settling);
+    if (payment && reason === 'settlement_pending') payment.settlementTransaction = publicTransaction(transaction) ?? payment.settlementTransaction;
+    return reason;
+  };
   let started: number | undefined;
   try {
     signal.throwIfAborted();
-    if (context && settling) context.settlementStarted = true;
+    if (payment && phase) payment.paymentPhase = phase;
+    if (settling && context && !context.settlementStarted) {
+      if (context.deadline !== undefined && context.deadline - Date.now() < SETTLE_RESERVE_MS) {
+        throw new DOMException('Not enough time left to settle', 'TimeoutError');
+      }
+      context.settlementStarted = true;
+    }
     if (payment && phase) {
       started = Date.now();
-      payment.paymentPhase = phase;
       payment.activeFacilitator = { phase, started };
       payment[settling ? 'facilitatorSettleCalls' : 'facilitatorVerifyCalls']++;
     }
@@ -93,7 +107,7 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
         }
       } else {
         const reason = settling ? response.errorReason : response.invalidReason;
-        payment.paymentReason = declineReason(reason, settling);
+        payment.paymentReason = refusal(reason, response.transaction);
         payment.paymentDiagnostic = providerDiagnostic(reason);
       }
     }
@@ -102,14 +116,18 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
     // Structured payment declines belong to x402's 402 response path.
     // Only transport/protocol failures should become sanitized upstream errors.
     if (error instanceof VerifyError || error instanceof SettleError) {
-      const reason = declineReason(error instanceof VerifyError ? error.invalidReason : error.errorReason, settling);
+      const provided = error instanceof VerifyError ? error.invalidReason : error.errorReason;
+      const transaction = error instanceof SettleError ? publicTransaction(error.transaction) : null;
+      const reason = refusal(provided, transaction);
       if (payment) {
         payment.paymentReason = reason;
-        payment.paymentDiagnostic = providerDiagnostic(error instanceof VerifyError ? error.invalidReason : error.errorReason, error.statusCode);
+        payment.paymentDiagnostic = providerDiagnostic(provided, error.statusCode);
       }
       // SDK error paths may echo messages. Forward only fixed, allowlisted reasons.
       if (error instanceof VerifyError) throw new VerifyError(error.statusCode, { isValid: false, invalidReason: reason });
-      throw new SettleError(error.statusCode, { success: false, errorReason: reason, transaction: '', network: CHAIN });
+      // The SDK asks once more about a pending transfer that has a hash.
+      throw new SettleError(error.statusCode, { success: false, errorReason: reason,
+        transaction: reason === 'settlement_pending' ? transaction ?? '' : '', network: CHAIN });
     }
     const name = error instanceof Error ? error.name : '';
     const timeout = name === 'TimeoutError' || name === 'FacilitatorTimeoutError';
@@ -117,7 +135,8 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
     if (context) context.facilitatorFailure = safe;
     if (payment) payment.paymentReason = signal.aborted && signal.reason?.name === 'AbortError' ? 'client_disconnected' : timeout ? 'request_timeout' : 'facilitator_unavailable';
     if (payment) payment.paymentDiagnostic = payment.paymentReason === 'client_disconnected' ?
-      { version: 1, code: 'client_disconnected' } : facilitatorExceptionDiagnostic(error);
+      { version: 1, code: 'client_disconnected' } :
+      phase && started === undefined ? { version: 1, code: 'request_deadline' } : facilitatorExceptionDiagnostic(error);
     throw safe;
   } finally {
     if (payment && started !== undefined) {
@@ -129,7 +148,7 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
 const facilitatorClient: FacilitatorClient = {
   getSupported: () => facilitatorCall(() => facilitatorHttp.getSupported()),
   verify: (payload, requirements) => facilitatorCall(() => facilitatorHttp.verify(payload, requirements), 'verify'),
-  settle: (payload, requirements) => facilitatorCall(() => facilitatorHttp.settle(payload, requirements), 'settle', requirements),
+  settle: (payload, requirements) => facilitatorCall(() => settlementHttp.settle(payload, requirements), 'settle', requirements),
 };
 
 const app = express();
@@ -160,13 +179,14 @@ app.use((req, res, next) => {
   let responseCode: string | null = null;
   const controller = new AbortController();
   const context: RequestContext = { requestId: randomUUID(), signal: controller.signal, upstreamCalls: 0,
-    cacheHits: 0, cacheMisses: 0, coalescedLoads: 0, payment };
+    cacheHits: 0, cacheMisses: 0, coalescedLoads: 0, payment, deadline: Date.now() + config.requestTimeoutMs };
   res.setHeader("X-Request-Id", context.requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
   const originalJson = res.json.bind(res);
   // x402 can send facilitator errors directly, without Express's error handler.
   res.json = (body: unknown) => {
-    const upstreamFailure = context.facilitatorFailure ?? (context.signal.aborted ? context.signal.reason : undefined);
+    const upstreamFailure = context.facilitatorFailure ?? (context.signal.aborted ? context.signal.reason : undefined) ??
+      (payment.paymentReason === 'settlement_pending' ? new DOMException('Settlement is not confirmed yet', 'TimeoutError') : undefined);
     const structured = body && typeof body === "object" && "requestId" in body && body.requestId === context.requestId;
     if (res.statusCode >= 400 && (upstreamFailure || (res.statusCode !== 402 && !structured))) {
       const result = errorResponse(upstreamFailure ?? { status: res.statusCode }, context.requestId);
@@ -175,8 +195,14 @@ app.use((req, res, next) => {
       body = result.body;
       if (context.settlementStarted) {
         res.removeHeader("Retry-After");
-        body = { ...result.body, error: "Payment settlement could not be confirmed; inspect your receipt and wallet before retrying", retryable: false, retryAfter: null, paymentOutcome: "unknown" };
+        // The SDK labels every failed attempt success:false. Clients read that as "not charged".
+        res.removeHeader("PAYMENT-RESPONSE");
+        body = { ...result.body, error: `Payment settlement could not be confirmed; check ${payment.settlementTransaction ? "the settlement transaction" : "your wallet"} before retrying`, retryable: false, retryAfter: null, paymentOutcome: "unknown",
+          ...(payment.settlementTransaction ? { settlementTransaction: payment.settlementTransaction } : {}) };
       }
+    } else if (res.statusCode === 402 && context.settlementStarted) {
+      body = { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED",
+        reason: payment.paymentReason, retryable: false, retryAfter: null, paymentOutcome: "declined", requestId: context.requestId };
     }
     // The v2 SDK sends its quote in PAYMENT-REQUIRED and defaults to an empty
     // JSON body. Mirror that exact quote for clients and crawlers reading JSON.
@@ -187,7 +213,7 @@ app.use((req, res, next) => {
       body = decodePaymentRequiredHeader(requiredHeader);
     }
     if (body && typeof body === "object" && "code" in body && typeof body.code === "string" &&
-      ['BAD_REQUEST', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'REQUEST_TIMEOUT', 'UPSTREAM_UNAVAILABLE', 'NOT_READY', 'OVERLOADED', 'RATE_LIMITED', 'PAYMENT_UPGRADE_REQUIRED', 'MALFORMED_PAYMENT', 'ENDPOINT_PAUSED'].includes(body.code)) responseCode = body.code;
+      ['BAD_REQUEST', 'NOT_FOUND', 'PAYLOAD_TOO_LARGE', 'REQUEST_TIMEOUT', 'UPSTREAM_UNAVAILABLE', 'NOT_READY', 'OVERLOADED', 'RATE_LIMITED', 'PAYMENT_UPGRADE_REQUIRED', 'MALFORMED_PAYMENT', 'PAYMENT_DECLINED', 'ENDPOINT_PAUSED'].includes(body.code)) responseCode = body.code;
     return originalJson(body);
   };
   const started = Date.now();
@@ -237,11 +263,12 @@ app.use((req, res, next) => {
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT, X-AgentToll-Client");
+  // The official x402 clients also send Access-Control-Expose-Headers on the signed retry.
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, PAYMENT-SIGNATURE, X-PAYMENT, X-AgentToll-Client, Access-Control-Expose-Headers");
   res.setHeader("Access-Control-Expose-Headers", "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE, X-Request-Id, Retry-After");
   if (req.method === "OPTIONS") { res.sendStatus(204); return; }
   // Express serves HEAD via GET. Meter it and challenge it before any data load.
-  if (req.method === "HEAD") req.method = "GET";
+  if (req.method === "HEAD") { req.method = "GET"; res.locals.bodyless = true; }
   next();
 });
 
@@ -265,18 +292,28 @@ const FREE_ENDPOINTS = [
 ];
 const FREE_PATHS = new Set([...FREE_ENDPOINTS.map(e => e.path), "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/agent-skills/index.json"]);
 const hits = new Map<string, { n: number; reset: number }>();
+/** One IPv6 customer controls a whole /64, so meter that instead of each address. */
+function rateLimitClient(ip = "?"): string {
+  const mapped = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.split("%")[0].split("::").map(part => part ? part.split(":") : []);
+  const groups = tail ? [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":") + "::/64";
+}
 app.use((req, res, next) => {
   const pathname = normalizedPath(req.path);
   if (!pathname.startsWith("/api/") && !pathname.startsWith("/.well-known/")) return next();
   const free = FREE_PATHS.has(pathname);
   const max = free ? 60 : 600;
   const now = Date.now();
-  const key = `${free ? "free" : "paid"}:${req.ip ?? "?"}`;
+  const key = `${free ? "free" : "paid"}:${rateLimitClient(req.ip)}`;
   let slot = hits.get(key);
   if (!slot || slot.reset <= now) {
     // Expire old buckets without clearing active clients' limits.
     if (hits.size >= 5000) for (const [id, entry] of hits) if (entry.reset <= now) hits.delete(id);
-    if (hits.size >= 5000) { res.setHeader("Retry-After", "60"); res.status(503).json({ error: "Rate limiter at capacity", code: "OVERLOADED", retryable: true, retryAfter: 60, requestId: res.getHeader("X-Request-Id") }); return; }
+    // Under a flood, forget the oldest bucket instead of refusing every new customer.
+    if (hits.size >= 5000) hits.delete(hits.keys().next().value!);
     slot = { n: 0, reset: now + 60_000 }; hits.set(key, slot);
   }
   if (++slot.n > max) {
@@ -382,6 +419,12 @@ app.use(async (req, res, next) => {
     const signal = context.signal;
     const payment = context.payment!;
     signal.throwIfAborted();
+    if (payment.paymentHeader !== 'none') {
+      // Settlement follows any answer below 400, so never pay for one that has no body.
+      if (res.locals.bodyless) return next(new BadRequestError("HEAD cannot deliver a paid answer; send the signed request with GET. No payment was processed."));
+      delete req.headers['if-none-match'];
+      delete req.headers['if-modified-since'];
+    }
     const invalid = inspectPayment(req.get('payment-signature'), req.get('x-payment'), payment);
     if (invalid) {
       payment.paymentReason = invalid;
@@ -550,7 +593,14 @@ app.use((req, res, next) => {
   res.status(404).json({ error: 'API endpoint not found', code: 'NOT_FOUND', retryable: false,
     retryAfter: null, requestId: res.getHeader('X-Request-Id') });
 });
-app.use(express.static(path.join(__dirname, "..", "public")));
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
+// /inspect opens inspect.html, so an address typed without .html still works.
+app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  // Without this, a Range header would turn the 404 into a 206.
+  res.status(404).sendFile("404.html", { root: PUBLIC_DIR, acceptRanges: false });
+});
 
 app.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
   if (res.headersSent) return next(error);

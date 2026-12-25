@@ -43,7 +43,8 @@ const { fetchWithPayment } = payingFetch(key, network, {
 export const getTokenPrice = tool(
   async ({ symbol }: { symbol: string }, config) => {
     const res = await fetchWithPayment(`${BASE_URL}/api/price/${encodeURIComponent(symbol)}`, { signal: config?.signal });
-    if (!res.ok) throw new Error(`AgentToll returned ${res.status}`);
+    // The body says whether a signed payment can still settle, which the model must know before it tries again.
+    if (!res.ok) throw new Error(`AgentToll returned ${res.status}: ${await res.text()}`);
     return JSON.stringify(await res.json());
   },
   {

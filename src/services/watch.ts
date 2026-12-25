@@ -1,7 +1,7 @@
 import { cached } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { getPrice } from "./prices.js";
-import { getNewTokenRadar } from "./radar.js";
+import { DEFAULT_MIN_LIQUIDITY_USD, NEW_POOLS, radarListing } from "./radar.js";
 import { blockscoutFetch } from "./sources.js";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { activityProvider, activityPageToken, ankrActivityPage, type ActivityTx as Tx } from "./activity-provider.js";
@@ -209,16 +209,25 @@ export async function getAddressActivity(address: string, since?: string) {
 /** Pools from the new-token radar that appeared after the given cursor. */
 export async function getRadarSince(since?: string) {
   const sinceMs = parseSince(since);
-  const radar = await getNewTokenRadar();
-  const fresh = radar.pools.filter((p) => Date.parse(p.createdAt) > sinceMs);
-  const newest = radar.pools.reduce<string | null>(
+  const radar = await radarListing();
+  // The fallback knows only the busiest pools. A cursor taken from it would skip the quiet ones for good.
+  if (radar.source !== NEW_POOLS) throw new Error("The new-pool listing is unavailable right now — please retry with the same cursor");
+  // The cursor moves past everything listed, so report everything listed: a
+  // "busiest 15" cut would hide a quiet new pool for good, and so would
+  // taking a liquidity that is not known yet for a low one.
+  const listed = radar.pools.filter((p) => p.liquidityUsd === null || p.liquidityUsd >= DEFAULT_MIN_LIQUIDITY_USD);
+  const fresh = listed.filter((p) => Date.parse(p.createdAt) > sinceMs);
+  const newest = listed.reduce<string | null>(
     (acc, p) => (!acc || Date.parse(p.createdAt) > Date.parse(acc) ? p.createdAt : acc),
     null,
   );
+  // The missing page holds older pools than this one. Unless this one already
+  // reaches back to the cursor, moving on would skip them.
+  const held = radar.truncated && radar.pools.every((p) => Date.parse(p.createdAt) > sinceMs);
   // Ranked listings can drop their newest pool; preserve the caller's high
   // watermark so an old pool returning to the listing is not reported again.
-  const cursor = newest && Date.parse(newest) > sinceMs
-    ? newest
+  const cursor = held ? since ?? new Date(0).toISOString()
+    : newest && Date.parse(newest) > sinceMs ? newest
     : since ?? newest ?? new Date().toISOString();
   return {
     chain: "base",
@@ -232,16 +241,21 @@ export async function getRadarSince(since?: string) {
       scope: "ranked-radar-listing",
       source: radar.source,
       observedAt: radar.at,
-      note: "A limited, liquidity-filtered ranked listing, not an exhaustive pool event stream. Pools can be absent or appear after the cursor has advanced.",
+      note: ["A limited, liquidity-filtered ranked listing, not an exhaustive pool event stream. Pools can be absent or appear after the cursor has advanced.",
+        ...radar.gaps,
+        held ? "The cursor was not moved past them, so the next poll can repeat pools." : "",
+        fresh.some((p) => p.liquidityUsd === null) ? "liquidityUsd is null where the provider has not reported it yet." : "",
+      ].filter(Boolean).join(" "),
     },
-    at: new Date().toISOString(),
+    at: radar.at,
   };
 }
 
 /** Cheap poll: has the price moved past a threshold from the agent's reference? */
 export function parsePriceAlert(ref?: string, pct?: string) {
   const reference = Number(ref);
-  const threshold = pct === undefined ? 2 : Number(pct);
+  // Number("") is 0, which would report every price as an alert.
+  const threshold = pct === undefined || !pct.trim() ? 2 : Number(pct);
   if (!Number.isFinite(reference) || reference <= 0) {
     badRequest(
       "Query 'ref' is required — the reference price to compare against, e.g. /api/watch/price/eth?ref=1900&pct=2",

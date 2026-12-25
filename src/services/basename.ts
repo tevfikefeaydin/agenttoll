@@ -1,5 +1,8 @@
 import {
+  BaseError,
+  ContractFunctionZeroDataError,
   createPublicClient,
+  ExecutionRevertedError,
   fallback,
   http,
   keccak256,
@@ -154,6 +157,16 @@ async function resolverFor(client: ResolverClient, node: `0x${string}`) {
   return resolver === ZERO ? null : resolver;
 }
 
+/**
+ * A contract that rejects the read has no such record. A failed request says nothing, so it must not read as "not set".
+ * viem wraps a node's internal error in ContractFunctionRevertedError too, so that type alone proves no rejection.
+ */
+function noRecord(error: unknown): null {
+  const rejections = [ExecutionRevertedError, ContractFunctionZeroDataError];
+  if (error instanceof BaseError && error.walk((cause) => rejections.some((type) => cause instanceof type))) return null;
+  throw error;
+}
+
 async function forward(input: string, client: ResolverClient): Promise<BasenameResult> {
   const name = normalize(input);
   const node = namehash(name);
@@ -165,14 +178,14 @@ async function forward(input: string, client: ResolverClient): Promise<BasenameR
   const [address, owner, ...texts] = await Promise.all([
     client
       .readContract({ address: resolver, abi: resolverAbi, functionName: "addr", args: [node] })
-      .catch(() => null),
+      .catch(noRecord),
     client
       .readContract({ address: REGISTRY, abi: registryAbi, functionName: "owner", args: [node] })
-      .catch(() => null),
+      .catch(noRecord),
     ...TEXT_KEYS.map((key) =>
       client
         .readContract({ address: resolver, abi: resolverAbi, functionName: "text", args: [node, key] })
-        .catch(() => ""),
+        .catch(noRecord),
     ),
   ]);
 
@@ -207,8 +220,7 @@ async function reverse(address: string, client: ResolverClient): Promise<Basenam
   }
   const name = await client
     .readContract({ address: resolver, abi: resolverAbi, functionName: "name", args: [node] })
-    .catch(() => null);
-  if (name === null) return result(null, "unavailable");
+    .catch(noRecord);
   if (!name) return result(null, "no-name");
   // Do not append a suffix to a reverse claim: that would verify a different
   // name from the one returned by the reverse resolver.
@@ -225,7 +237,8 @@ async function reverse(address: string, client: ResolverClient): Promise<Basenam
     return resolved !== ZERO && resolved.toLowerCase() === addr
       ? result(name, "verified")
       : result(null, "mismatch");
-  } catch {
+  } catch (error) {
+    noRecord(error);
     return result(null, "unavailable");
   }
 }
@@ -245,14 +258,17 @@ export async function resolveBasename(query: string): Promise<BasenameResult> {
   );
 }
 
-/** Primary basename for an address, or null. Used to enrich other endpoints. */
-export async function primaryName(address: string): Promise<string | null> {
+/** What an answer says when `basename` is null only because the lookup failed. */
+export const BASENAME_UNREAD = "The basename lookup failed, so basename: null does not mean that the address has none.";
+
+/** Primary basename for an address, null when it has none, undefined when the lookup failed. Used to enrich other endpoints. */
+export async function primaryName(address: string): Promise<string | null | undefined> {
   try {
     if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return null;
     const result = await resolveBasename(address);
     return result.hasPrimaryName === true && result.verification === "verified" &&
       result.address?.toLowerCase() === address.toLowerCase() ? result.name ?? null : null;
   } catch {
-    return null;
+    return undefined;
   }
 }

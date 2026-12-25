@@ -3,7 +3,7 @@ import { sanitizePaymentDiagnostic, type PaymentDiagnostic } from './payment-dia
 
 export const paymentPhases = ['none', 'initialize', 'parse', 'match', 'verify', 'handler', 'settle'] as const;
 export const paymentReasons = ['payment_required', 'malformed_payment', 'payment_invalid', 'unsupported_version', 'requirements_mismatch',
-  'extension_mismatch', 'verification_declined', 'settlement_declined', 'facilitator_unavailable', 'request_timeout',
+  'extension_mismatch', 'verification_declined', 'settlement_declined', 'settlement_pending', 'facilitator_unavailable', 'request_timeout',
   'client_disconnected', 'handler_failed', 'invalid_exact_evm_payload_signature', 'insufficient_funds',
   'invalid_exact_evm_payload_authorization_valid_after', 'invalid_exact_evm_payload_authorization_valid_before',
   'invalid_exact_evm_payload_authorization_value', 'invalid_exact_evm_payload_authorization_nonce',
@@ -34,7 +34,10 @@ export function paymentTelemetry(signature: string | undefined, legacy: string |
     verifiedPayer: null, settlementTransaction: null, settlementConfirmed: false };
 }
 const declines = new Set<string>(paymentReasons.filter(reason => reason.startsWith('invalid_') || reason === 'insufficient_funds'));
+// The facilitator submitted the transfer, or tried to, and cannot say whether it went through.
+const unconfirmed = new Set<unknown>(['settlement_pending', 'settle_exact_node_failure', 'settle_exact_evm_transaction_confirmation_timed_out']);
 export function declineReason(value: unknown, settling: boolean): PaymentReason {
+  if (settling && unconfirmed.has(value)) return 'settlement_pending';
   return typeof value === 'string' && declines.has(value) ? value as PaymentReason : settling ? 'settlement_declined' : 'verification_declined';
 }
 export const publicPayer = (value: unknown): string | null => typeof value === 'string' && /^0x[0-9a-f]{40}$/i.test(value) ? value.toLowerCase() : null;

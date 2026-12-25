@@ -11,6 +11,7 @@ import { createPaymentClient } from "../src/payment-policy.js";
 import { createAgentTollServer } from "../mcp/server.js";
 import { MCP_VERSION } from "../mcp/version.js";
 
+const { isTemporary } = await import(["..", "scripts", "automation-result.mjs"].join("/"));
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -245,6 +246,24 @@ test("the total deadline also bounds an unfinished paid response body", async ()
   const client = payingFetch(generatePrivateKey(), "base-sepolia", { timeoutMs: 250 });
   await assert.rejects(client.fetchWithPayment(`${API}/api/price/eth`), /timed out/i);
   assert.equal(client.getPaymentBudget().reservedUsdc, "0.001000");
+});
+
+test("a lost connection says whether a payment may still settle, and stays a temporary failure for the daily jobs", async () => {
+  const lost = () => { throw new TypeError("fetch failed", { cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }) }); };
+  const attempt = async (answer: (request: Request) => Response) => {
+    globalThis.fetch = async (input, init) => answer(new Request(input, init));
+    const client = payingFetch(generatePrivateKey(), "base-sepolia", { totalBudgetUsdc: "0.001" });
+    const error: Error = await client.fetchWithPayment("/api/price/eth").then(() => assert.fail("must reject"), reason => reason);
+    assert.match(error.message, /^No complete response from https:\/\/agenttoll\.app \(ECONNRESET\)\./);
+    assert.equal(isTemporary({ error }), true, "a dropped connection must not mail the owner");
+    return { message: error.message, reserved: client.getPaymentBudget().reservedUsdc };
+  };
+  const unsigned = await attempt(lost);
+  assert.doesNotMatch(unsigned.message, /signed|settle/);
+  assert.equal(unsigned.reserved, "0.000000");
+  const signed = await attempt(request => request.headers.has("payment-signature") ? lost() : paymentRequired());
+  assert.match(signed.message, /0\.001000 USDC payment was already signed and may still settle\. Check the wallet/);
+  assert.equal(signed.reserved, "0.001000");
 });
 
 test("an abort before signing does not reserve any budget", async () => {

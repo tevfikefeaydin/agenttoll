@@ -1,4 +1,6 @@
+import { requestContext } from "../request-context.js";
 import { fetchWithTimeout } from "./cache.js";
+import { BadRequestError } from "./errors.js";
 
 /**
  * Tries each source in order and returns the first that answers. Upstreams are
@@ -10,13 +12,31 @@ export interface Source<T> {
   load: () => Promise<T>;
 }
 
+// A message may quote the request back. Keep the status or reason, not addresses, URLs or payloads.
+const failureText = (error: unknown) => String((error as Error)?.message ?? error)
+  .replace(/(https?:\/\/[^\s/?#]+)\S*/gi, "$1").replace(/0x[0-9a-f]{8,}/gi, "0x…").replace(/[{\[].*$/s, "").slice(0, 120).trim();
+
+/** A number a provider reports, as a number or as text. Null when it is missing or unreadable, which is not zero. */
+export const reportedNumber = (value: unknown): number | null => {
+  const n = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+/** The same for a price or a quantity, which cannot be negative. */
+export const reportedAmount = (value: unknown): number | null => {
+  const n = reportedNumber(value);
+  return n !== null && n >= 0 ? n : null;
+};
+
+/** `label` goes to the logs: name the data, never the wallet, token or symbol that was asked for. */
 export async function fromSources<T>(label: string, sources: Source<T>[]): Promise<T> {
   const failures: string[] = [];
   for (const source of sources) {
     try {
       return await source.load();
     } catch (err) {
-      failures.push(`${source.name}: ${(err as Error).message}`);
+      // A source that recognized the caller's mistake has answered. No other source can fix it.
+      if (err instanceof BadRequestError) throw err;
+      failures.push(`${source.name}: ${failureText(err)}`);
     }
   }
   // Only reached when every source failed; the detail helps us fix it fast.
@@ -80,22 +100,40 @@ const BASE_RPCS = [
   "https://base.meowrpc.com",
 ];
 
-export async function baseRpc<T>(method: string, params: unknown[] = []): Promise<T> {
+// A host that timed out is asked last for a minute, so one that hangs costs a
+// request its wait once instead of on every read.
+const HOST_REST_MS = 60_000;
+const restingUntil = new Map<string, number>();
+
+/** `check` throws on an answer the caller cannot use, which moves on to the next host. */
+export async function baseRpc<T>(method: string, params: unknown[] = [], check?: (result: T) => void): Promise<T> {
+  const resting = (url: string) => Number((restingUntil.get(url) ?? 0) > Date.now());
+  // Only log reads scan enough blocks to need a long wait.
+  const limitMs = method === "eth_getLogs" ? 8_000 : 3_000;
   return fromSources<T>(
     `base rpc ${method}`,
-    BASE_RPCS.map((url) => ({
+    [...BASE_RPCS].sort((a, b) => resting(a) - resting(b)).map((url) => ({
       name: new URL(url).host,
       load: async () => {
-        const res = await fetchWithTimeout(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = (await res.json()) as { result?: T; error?: { message: string } };
-        if (json.error) throw new Error(json.error.message);
-        if (json.result === undefined) throw new Error("empty result");
-        return json.result;
+        try {
+          const res = await fetchWithTimeout(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+          }, limitMs);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = (await res.json()) as { result?: T; error?: { message: string } };
+          if (json.error) throw new Error(json.error.message);
+          if (json.result === undefined) throw new Error("empty result");
+          check?.(json.result);
+          return json.result;
+        } catch (error) {
+          // Running out of the request's own time says nothing about the host.
+          if ((error as Error).name === "TimeoutError" && !requestContext.getStore()?.signal.aborted) {
+            restingUntil.set(url, Date.now() + HOST_REST_MS);
+          }
+          throw error;
+        }
       },
     })),
   );

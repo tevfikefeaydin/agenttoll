@@ -10,6 +10,8 @@ export interface RequestContext {
   coalescedLoads: number;
   facilitatorFailure?: unknown;
   settlementStarted?: boolean;
+  /** Epoch milliseconds when this request must be answered. */
+  deadline?: number;
   payment?: PaymentTelemetry;
 }
 

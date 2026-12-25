@@ -5,12 +5,12 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-export async function verifyConsumer(sandbox, version) {
-  // Resolve the consumer SDK and wallet implementation from the fresh installation too.
-  const require = createRequire(path.join(sandbox, 'package.json'));
+export async function verifyConsumer({ sandbox, clientRoot, version, bundled }) {
+  // The test client's own MCP SDK and wallet library.
+  const require = createRequire(path.join(clientRoot, 'package.json'));
   const resolve = specifier => {
     const resolved = realpathSync(require.resolve(specifier));
-    assert.ok(resolved.startsWith(realpathSync(path.join(sandbox, 'node_modules')) + path.sep), `Dependency escaped consumer installation: ${specifier}`);
+    assert.ok(resolved.startsWith(realpathSync(path.join(clientRoot, 'node_modules')) + path.sep), `Dependency escaped consumer installation: ${specifier}`);
     return pathToFileURL(resolved).href;
   };
   const { Client } = await import(resolve('@modelcontextprotocol/sdk/client/index.js'));
@@ -111,7 +111,8 @@ export async function verifyConsumer(sandbox, version) {
       console.log(`  ${mode}: ${tools.length} tools, ${signedRetries} signed retries, remaining ${final.remainingUsdc} USDC`);
     } finally { await client.close(); }
   }
-  const lock = JSON.parse(readFileSync(path.join(sandbox, 'package-lock.json'), 'utf8'));
-  const dependencies = Object.fromEntries(Object.entries(lock.packages).filter(([name]) => /node_modules\/(?:@x402\/(?:core|evm|fetch)|viem|@modelcontextprotocol\/sdk)$/.test(name)).map(([name, data]) => [name, data.version]));
-  return { version, dependencies, cases: results };
+  if (!bundled) return { version, bundled: [], cases: results };
+  const listed = readFileSync(path.join(installedRoot, 'dist', 'THIRD-PARTY-LICENSES.txt'), 'utf8').match(/^\S+@\d\S* \(.+\)$/gm);
+  assert.ok(listed?.some(entry => entry.startsWith('viem@')), 'Bundled packages are not listed');
+  return { version, bundled: listed, cases: results };
 }

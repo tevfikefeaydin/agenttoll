@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDiscovery } from '../web/discovery-model.js';
+import { formatNumber, formatPrice, formatUsd } from '../web/format.js';
 import { buildResearchDigest } from '../web/research-digest.js';
 import { createResearchReminder } from '../web/research-reminder.js';
 import { emptyResearchStore, addWatch, saveReport } from '../web/research-store.js';
@@ -19,6 +20,24 @@ test('discovery never substitutes a pool address for absent or malformed token a
     assert.equal(result.partial, true);
   }
   assert.equal(parseDiscovery(radar()).pools[0].token, token);
+});
+test('discovery keeps a Uniswap v4 pool ID as the pool and never as a token', () => {
+  const id = '0x' + 'D'.repeat(64);
+  const [kept] = parseDiscovery({ ...radar(), pools: [{ ...pool, pool: id }] }).pools;
+  assert.equal(kept.pool, id.toLowerCase());
+  assert.equal(kept.token, token);
+  assert.equal(parseDiscovery({ ...radar(), pools: [{ ...pool, pool: id, token: null }] }).pools[0].token, null);
+  assert.equal(parseDiscovery({ ...radar(), pools: [{ ...pool, token: id }] }).pools[0].token, null);
+  for (const bad of ['0x' + 'd'.repeat(63), '0x' + 'd'.repeat(65), '0x' + '0'.repeat(64), '0x' + 'z'.repeat(64)]) {
+    assert.equal(parseDiscovery({ ...radar(), pools: [{ ...pool, pool: bad }] }).pools[0].pool, null);
+  }
+});
+test('small prices and amounts stay readable and are never rounded to zero', () => {
+  assert.deepEqual([0.00203451, 0.0000087555, 0.0955, 0.05, 0.5, 0.99996, 1.5, 63421.1].map(formatPrice),
+    ['$0.002035', '$0.000008756', '$0.0955', '$0.05', '$0.50', '$1.00', '$1.50', '$63,421.10']);
+  assert.deepEqual([0, 0.004, 12.5].map(formatUsd), ['$0.00', 'Under $0.01', '$12.50']);
+  assert.deepEqual([0, 0.0000004, 1.25].map(formatNumber), ['0', 'Under 0.000001', '1.25']);
+  assert.deepEqual([formatPrice(null), formatUsd(null), formatNumber(null)], Array(3).fill('Not available'));
 });
 test('discovery rejects wrong chain and malformed list, keeps empty result usable', () => {
   assert.throws(() => parseDiscovery({ ...radar(), chain: 'ethereum' }));

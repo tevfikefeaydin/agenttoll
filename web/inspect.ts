@@ -2,6 +2,7 @@ import { createPaymentClient, getNetworkConfig, HOSTED_RECIPIENT, HOSTED_URL } f
 import { pay } from './demo.js';
 import { escapeHtml, inspectionEndpoint, renderTokenReport, displayUsdc } from './token-report.js';
 import { mountInspectionResearch } from './inspect-research.js';
+import { requestProblem } from './request-problem.js';
 
 const CLIENT = 'agenttoll-inspect/1.0.0';
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -78,6 +79,8 @@ async function checkPrice() {
     const result = await client.getPaymentQuote(path, { signal: controller.signal, headers: { 'X-AgentToll-Client': CLIENT }, cache: 'no-store' });
     if (current !== sequence) return;
     displayed = { path, token: path.split('/').at(-1)!, quote: result.quote, recipient, at: Date.now() };
+    // Opening this page's address in a wallet app must not lose the token.
+    window.history.replaceState(null, '', '?token=' + displayed.token);
     const amount = displayUsdc(result.amountUsdc);
     element('quote-amount').textContent = amount;
     element('quote-network').textContent = `Pay with USDC on ${getNetworkConfig(network).name}.`;
@@ -89,9 +92,7 @@ async function checkPrice() {
     show('Price ready. Continue when you are ready to approve in your wallet.', 'quote');
   } catch (error) {
     if (current !== sequence) return;
-    const detail = controller.signal.aborted ? 'The price check timed out.' :
-      error instanceof TypeError ? 'The price could not be loaded. Check your internet connection.' :
-        escapeHtml(error instanceof Error ? error.message : 'The price could not be verified.');
+    const detail = escapeHtml(requestProblem(error, controller.signal.aborted));
     show(`${detail}<p>No payment was requested. Press “Check price again” to retry. If it keeps failing, <a href="https://github.com/tevfikefeaydin/agenttoll/issues" target="_blank" rel="noopener noreferrer">report the problem</a>.</p>`, 'err');
   } finally {
     clearTimeout(timer);

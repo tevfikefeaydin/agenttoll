@@ -20,7 +20,7 @@ Request diagnostics retain bounded failure stages/reasons and recognized client 
 
 ## Request boundaries
 
-- Rate limits are per IP, per running application instance: 60 requests/minute in the free API/discovery bucket and 600 requests/minute in the paid-route bucket. Quote and signed retry requests both count. This is not a shared multi-instance DDoS control.
+- Rate limits are per IPv4 address or IPv6 /64 network, per running application instance: 60 requests/minute in the free API/discovery bucket and 600 requests/minute in the paid-route bucket. Quote and signed retry requests both count. The table holds 5,000 clients; when it is full the oldest entry makes room for a new one. This is not a shared multi-instance DDoS control.
 - Proxy trust is disabled by default locally and scoped to one hop on Vercel. TRUST_PROXY accepts false, 1–5 trusted hops, or explicit IP/CIDR entries. Configure it for the actual proxy topology; a broader trust boundary can let clients influence the rate-limit IP.
 - Inputs, receiver/network configuration, URL settings and request deadlines are validated. The default server REQUEST_TIMEOUT_MS is 25000; cache keys and metering normalize relevant route forms. API errors carry stable codes and request IDs without raw upstream internals.
 - Upstream loads have timeouts and bounded retries; selected results use caches and concurrent callers share in-flight loads. Some data is uncached or has longer history caches. Missing provider evidence stays unknown/null and coverage is reported.
@@ -55,7 +55,9 @@ The root and MCP dependency audits reported zero advisories during the local 202
 
 ```bash
 npm audit --omit=dev
-npm --prefix mcp audit --omit=dev
+npm --prefix mcp audit
 ```
+
+The MCP package ships copies of the libraries it lists as development dependencies, so its audit must include them.
 
 Local tests mock external data, HTTP/RPC and settlement boundaries; successful offline tests are not a production deployment or a real-payment security certification.

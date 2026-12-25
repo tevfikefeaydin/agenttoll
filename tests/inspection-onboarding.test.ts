@@ -24,10 +24,11 @@ test('inspection example is free, invalidates quotes, and recovers from a failed
   const origin = 'https://agenttoll.app';
   const recipient = '0xe55359021a6a22d8385b827405991c56075f56f8';
   const requests: string[] = [];
+  const addresses: string[] = [];
   let walletCalls = 0, fail = false;
   globals.document = { getElementById: control };
   globals.location = { origin, search: '' };
-  globals.window = { location: globals.location, ethereum: { request() { walletCalls++; throw new Error('Unexpected wallet access'); } } };
+  globals.window = { location: globals.location, history: { replaceState: (_state: unknown, _title: string, url: string) => addresses.push(url) }, ethereum: { request() { walletCalls++; throw new Error('Unexpected wallet access'); } } };
   globals.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), origin);
     assert.equal(new Headers(init?.headers).has('payment-signature'), false);
@@ -53,6 +54,8 @@ test('inspection example is free, invalidates quotes, and recovers from a failed
     assert.equal(control('price-box').hidden, false);
     assert.match(control('quote-network').textContent, /Base/);
     assert.match(control('payment-preparation').textContent, /0\.003 USDC/);
+    // The page address now opens the same token in a wallet app's browser.
+    assert.deepEqual(addresses, ['?token=' + token]);
     const requestCount = requests.length;
     control('report').innerHTML = '<article>Previously delivered report</article>';
     await control('free-example-link').dispatch('click');
@@ -68,6 +71,7 @@ test('inspection example is free, invalidates quotes, and recovers from a failed
     fail = true;
     await control('inspect-form').dispatch('submit'); await idle();
     assert.equal(control('price-box').hidden, true);
+    assert.match(control('inspection-status').innerHTML, /could not be reached\. Check your internet connection\./);
     assert.match(control('inspection-status').innerHTML, /No payment was requested/);
     assert.match(control('inspection-status').innerHTML, /Check price again/);
     fail = false;

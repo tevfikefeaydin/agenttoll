@@ -7,7 +7,7 @@ const entry = (n: number, rate: string | null) => ({
   value: "1", token: { address_hash: address(n), symbol: `T${n}`, name: `Token ${n}`, decimals: "0", exchange_rate: rate, reputation: null },
 });
 
-function mockPortfolio(t: TestContext, pages: object[]) {
+function mockPortfolio(t: TestContext, pages: object[], nameDown = false) {
   let pagesRead = 0;
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -16,8 +16,9 @@ function mockPortfolio(t: TestContext, pages: object[]) {
       return Response.json(pages[pagesRead++]);
     }
     if (url.includes("coingecko")) return Response.json({ ethereum: { usd: 2000, usd_24h_change: 0 } });
-    if (["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.meowrpc.com"].includes(url)) {
+    if (["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.meowrpc.com"].includes(new URL(url).origin)) {
       const rpc = JSON.parse(String(init?.body));
+      if (nameDown && rpc.method === "eth_call") return new Response("Unavailable", { status: 503 });
       return Response.json({ jsonrpc: "2.0", id: rpc.id, result: rpc.method === "eth_call" ? `0x${"0".repeat(64)}` : "0x0" });
     }
     throw new Error(`Unexpected fixture request: ${url}`);
@@ -52,6 +53,13 @@ test("drained provider pages preserve known unpriced counts and scan completenes
   assert.equal(result.coverage.scope, "source-holdings-scan");
   assert.equal(result.coverage.unscannedTokens, 0);
   assert.equal(result.partial, undefined);
+});
+
+test("a failed name lookup is reported without questioning the holdings", async (t) => {
+  mockPortfolio(t, [{ items: [entry(25, "10")], next_page_params: null }], true);
+  const result = await getPortfolio(address(6), "0");
+  assert.deepEqual([result.basename, result.partial, result.coverage.complete], [null, true, true]);
+  assert.match(result.note!, /^The basename lookup failed/);
 });
 
 test("a missing fiat boundary cannot imply the remaining holdings were scanned", async (t) => {

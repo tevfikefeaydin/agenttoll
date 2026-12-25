@@ -2,7 +2,7 @@ import { encodeFunctionData, decodeFunctionResult, parseAbi } from "viem";
 import { cached, fetchWithTimeout } from "./cache.js";
 import { badRequest } from "./errors.js";
 import { optionalInt, optionalNumber } from "./params.js";
-import { primaryName } from "./basename.js";
+import { BASENAME_UNREAD, primaryName } from "./basename.js";
 import { getPrice } from "./prices.js";
 import { baseRpc, blockscoutFetch, fromSources } from "./sources.js";
 
@@ -277,11 +277,11 @@ export async function getPortfolio(
     const [balanceHex, eth, tokens, basename] = await Promise.all([
       baseRpc<string>("eth_getBalance", [addr, "latest"]),
       getPrice("eth"),
-      fromSources<Holdings>(`portfolio ${addr}`, [
+      fromSources<Holdings>("portfolio", [
         { name: "blockscout", load: () => fromBlockscout(addr) },
         { name: "multicall3", load: () => fromChain(addr) },
       ]),
-      // Best-effort: an address without a primary name still returns fine.
+      // Best-effort: the rest of the answer does not depend on it.
       primaryName(addr),
     ]);
     const ethBalance = Number(BigInt(balanceHex)) / 1e18;
@@ -310,11 +310,12 @@ export async function getPortfolio(
   // The total covers observed holdings at or above the floor, even when
   // `limit` trims the displayed rows. Source gaps remain explicit below.
   const totalUsd = above.reduce((sum, h) => sum + h.valueUsd, snapshot.native.valueUsd);
+  const notes = [snapshot.tokens.incomplete, snapshot.basename === undefined ? BASENAME_UNREAD : null].filter(Boolean);
 
   return {
     chain: "base",
     address: addr,
-    basename: snapshot.basename,
+    basename: snapshot.basename ?? null,
     native: {
       ...snapshot.native,
       balance: Number(snapshot.native.balance.toPrecision(12)),
@@ -335,9 +336,7 @@ export async function getPortfolio(
       readFloorUsd: snapshot.tokens.readFloorUsd ?? null,
       unscannedTokens: snapshot.tokens.incomplete ? null : 0,
     },
-    ...(snapshot.tokens.incomplete
-      ? { partial: true, note: snapshot.tokens.incomplete }
-      : {}),
+    ...(notes.length ? { partial: true, note: notes.join(" ") } : {}),
     at: snapshot.at,
   };
 }

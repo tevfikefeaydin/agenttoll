@@ -43,6 +43,12 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The API's own one-line reason. Bounded, because an agent reads it. */
+async function apiReason(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  return record(body) && typeof body.error === "string" ? ` ${body.error.slice(0, 200)}` : "";
+}
+
 function usdcAmount(value: string | number, label: string): bigint {
   const text = String(value);
   if (!/^(0|[1-9]\d{0,15})(\.\d{1,6})?$/.test(text)) {
@@ -103,7 +109,9 @@ export function registeredEndpoint(path: string) {
       /^\{[^{}]+\}$/.test(part) ? segments[index].length > 0 : part === segments[index],
     );
   });
-  if (!endpoint) throw new Error("Payment is only allowed for a registered AgentToll endpoint.");
+  if (!endpoint) {
+    throw new Error(`Payment is only allowed for a registered AgentToll endpoint: ${ENDPOINT_MANIFEST.map(entry => entry.path).join(", ")}`);
+  }
   return endpoint;
 }
 
@@ -187,13 +195,19 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
   }
 
   async function fetchOnce(request: Request, deadline: ReturnType<typeof createPaymentDeadline>) {
-    const response = await deadline.run(() => fetch(request, { signal: deadline.signal, redirect: "manual" }));
+    const lost = (error: unknown): never => {
+      deadline.check();
+      const cause = record(error) ? error.cause : undefined;
+      const code = record(cause) && typeof cause.code === "string" ? ` (${cause.code})` : "";
+      throw new TypeError(`No complete response from ${baseUrl.origin}${code}.`, { cause: error });
+    };
+    const response = await deadline.run(() => fetch(request, { signal: deadline.signal, redirect: "manual" }).catch(lost));
     if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
       throw new Error("Payment requests do not follow redirects; use the configured API origin directly.");
     }
     if (response.url && new URL(response.url).origin !== baseUrl.origin) throw new Error("Payment response changed origin.");
     // Read the body inside the deadline too. Consumers get an ordinary buffered Response.
-    const body = await deadline.run(() => response.arrayBuffer());
+    const body = await deadline.run(() => response.arrayBuffer().catch(lost));
     return new Response(response.status === 204 || response.status === 205 || response.status === 304 ? null : body, {
       status: response.status, statusText: response.statusText, headers: response.headers,
     });
@@ -232,7 +246,7 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
     const deadline = createPaymentDeadline(timeoutMs, callerSignal);
     try {
       const response = await fetchOnce(new Request(request, { signal: deadline.signal, redirect: "manual" }), deadline);
-      if (response.status !== 402) throw new Error(`Expected a payment quote, received HTTP ${response.status}.`);
+      if (response.status !== 402) throw new Error(`Expected a payment quote, received HTTP ${response.status}.${await apiReason(response)}`);
       const checked = decodeQuote(response, url);
       return {
         endpoint: checked.endpoint.path, amountUsdc: formatUsdc(checked.amount),
@@ -246,8 +260,10 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
     const expected = expectedQuote === undefined ? undefined : validateQuote(expectedQuote, url);
     const deadline = createPaymentDeadline(timeoutMs, callerSignal);
     let reservation = 0n;
+    let amount = 0n;
     let signing = false;
     let signed = false;
+    const unsettled = () => `A ${formatUsdc(amount)} USDC payment was ${signed ? "already" : "being"} signed and may still settle. Check the wallet before repeating this call.`;
     try {
       const unsigned = new Request(request, { signal: deadline.signal, redirect: "manual" });
       const response = await fetchOnce(unsigned, deadline);
@@ -259,8 +275,10 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
       if (!signer) throw new Error("No paying wallet configured. Quote and budget inspection are available without a private key.");
       deadline.check();
       // This check and increment deliberately contain no await: concurrent callers cannot oversubscribe.
-      if (spent + reserved + checked.amount > total) throw new Error("Insufficient remaining payment budget.");
-      reservation = checked.amount;
+      if (spent + reserved + checked.amount > total) {
+        throw new Error(`Insufficient remaining payment budget: this call costs ${formatUsdc(checked.amount)} USDC and ${formatUsdc(total - spent - reserved)} of ${formatUsdc(total)} USDC is left (${formatUsdc(reserved)} reserved).`);
+      }
+      reservation = amount = checked.amount;
       reserved += reservation;
       const guardedSigner: ClientEvmSigner = {
         address: signer.address,
@@ -283,7 +301,17 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
       const paid = await fetchOnce(new Request(request, { headers, signal: deadline.signal, redirect: "manual" }), deadline);
       if (paid.ok) { reserved -= reservation; spent += reservation; reservation = 0n; }
       // Any signed failure remains reserved. An HTTP error cannot revoke a redeemable authorization.
-      return paid;
+      if (paid.ok || await apiReason(paid.clone())) return paid;
+      // An error without the API's own reason, such as a proxy's page, leaves the payment open. Say so in the API's words.
+      const unknown = new Headers(paid.headers);
+      unknown.set("content-type", "application/json");
+      return new Response(JSON.stringify({
+        error: `${unsettled()} The API gave no reason (HTTP ${paid.status}).`, paymentOutcome: "unknown", retryable: false,
+      }), { status: paid.status, statusText: paid.statusText, headers: unknown });
+    } catch (error) {
+      // Before a signature nothing can be charged. After it, repeating the call can pay twice.
+      if (!signed && !signing) throw error;
+      throw new Error(`${error instanceof Error ? error.message : String(error)} ${unsettled()}`, { cause: error });
     } finally {
       if (reservation && !signed && !signing) reserved -= reservation;
       deadline.close();

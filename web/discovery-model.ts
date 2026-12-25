@@ -22,6 +22,8 @@ const record = (v: unknown): v is Record<string, unknown> => v !== null && typeo
 const label = (v: unknown, length: number) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, length) : '';
 const amount = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
 const address = (v: unknown) => { try { return normalizeToken(v); } catch { return null; } };
+/** Uniswap v4 pools have a 32-byte ID instead of a contract address. Tokens never do. */
+const poolId = (v: unknown) => typeof v === 'string' && /^0x(?!0{64})[0-9a-f]{64}$/i.test(v) ? v.toLowerCase() : address(v);
 
 /** Whitelist display evidence. A pool address is never a fallback for token attribution. */
 export function parseDiscovery(value: unknown): Discovery {
@@ -36,7 +38,7 @@ export function parseDiscovery(value: unknown): Discovery {
   const pools: DiscoveryPool[] = [];
   for (const row of value.pools.slice(0, 30)) {
     if (!record(row)) { incomplete = true; continue; }
-    const pool: DiscoveryPool = { name: label(row.name, 180) || 'Unnamed pool', pool: address(row.pool), token: address(row.token),
+    const pool: DiscoveryPool = { name: label(row.name, 180) || 'Unnamed pool', pool: poolId(row.pool), token: address(row.token),
       createdAt: normalizeReportDate(row.createdAt), priceUsd: amount(row.priceUsd), volume24hUsd: amount(row.volume24hUsd), liquidityUsd: amount(row.liquidityUsd) };
     if (Object.values(pool).some(v => v === null)) incomplete = true;
     pools.push(pool);

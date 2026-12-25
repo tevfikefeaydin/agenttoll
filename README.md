@@ -61,7 +61,8 @@ For a client that uses `mcpServers`, add the `agenttoll` entry to your existing 
 The agent can call `get_payment_quote` with `{"path":"/api/base/scout?minLiquidity=25000&pools=3"}` and `{"path":"/api/watch/radar"}`. At the listed rates, one Scout call costs **0.008 USDC** and four Radar polls cost **0.012 USDC**. Comparing quotes costs nothing.
 
 - **Free tools** — `get_payment_quote` accepts registered paths and `get_payment_budget` shows remaining and reserved funds.
-- **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
+- **Paid tools** — To enable the other 21 tools, configure a dedicated wallet through your client's secret store. It needs a little USDC on Base and no ETH. Set `AGENTTOLL_BUDGET_USDC` for the session and optionally `AGENTTOLL_MAX_PER_CALL_USDC`. Keep secrets out of shared configuration. Restarting resets the in-memory budget. [Payment limits and custom origins](mcp/README.md#configuration-and-payment-limits)
+- **First start** — The first start downloads the package. If your client gives up before that ends, run the command above once in a terminal and restart the client. [If it keeps failing](mcp/README.md#start-without-a-wallet)
 - **Upgrading** — If you used the old unscoped package, replace its package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart. The executable name and environment variables stay the same.
 
 ## Try the HTTP API without a wallet
@@ -195,17 +196,17 @@ Handler failures before settlement are not billed. A lost response or timeout af
 
 Optional query parameters do not change registered prices. Invalid inputs return 400. fundedOnly accepts the literal values true or false. The catalog and OpenAPI describe parameter limits. Selected upstream results are cached and concurrent loads are coalesced; TTLs vary, and history caches last longer than live-market caches.
 
-API GET/HEAD requests use URL parameters and payment headers, and reject request bodies with 400 and a closed connection. Encoded path parameters, case variants and one trailing slash are supported; encoded route prefixes and duplicate or encoded path separators are rejected before payment verification.
+API GET/HEAD requests use URL parameters and payment headers, and reject request bodies with 400 and a closed connection. Encoded path parameters, case variants and one trailing slash are supported; encoded route prefixes and duplicate or encoded path separators are rejected before payment verification. HEAD can read a quote, but a signed HEAD request is refused with 400 before verification because it could not carry the paid answer.
 
 ## Interpreting the data
 
-Safety responses preserve unknown checks and provider coverage. A missing owner flag or tax is not a pass. clear requires the necessary evidence; a detected failure can still produce high-risk when other checks are unknown. Passing automated checks does not guarantee safety. Portfolio and radar responses also need their partial/coverage fields to be interpreted correctly.
+Safety responses preserve unknown checks and provider coverage. A missing owner flag or tax is not a pass. clear requires the necessary evidence; a detected failure can still produce high-risk when other checks are unknown. A token too new for the providers is judged only by the wallet that deployed it or opened its pool, and every other check stays unchecked; if that is unknown too, the call fails without a charge. Passing automated checks does not guarantee safety. Portfolio and radar responses also need their partial/coverage fields to be interpreted correctly.
 
 Free supplemental safety sources provide address-risk screening, verified interface context and observed pool liquidity. Interface names and market value do not complete missing permission or liquidity-ownership checks. See [safety evidence and limits](docs/safety-evidence.md).
 
 Portfolio indexer scans stop after three pages or when the indexed tail falls below the $1 source read floor. Lowering `minValue` changes the display filter, not this source scan bound. Any unread provider pages mark the response partial; totals and unpriced counts describe observed holdings only, and the number of unseen tokens remains unknown. Sentiment responses preserve the provider's observation timestamp separately from their fetch time, including when served from cache.
 
-Address-to-Basename results are forward-resolved back to the original address. Fresh pools cover Uniswap v4; token attribution can be null, ages are estimates from block height, and funded records observed liquidity events rather than a USD liquidity valuation.
+Address-to-Basename results are forward-resolved back to the original address. When that lookup fails, address and portfolio answers return basename: null with partial: true and a note. Market values a listing provider does not report are null, not zero. A wallet with an EIP-7702 delegation is reported as a wallet, not a contract; delegatedTo names the contract. Fresh pools cover Uniswap v4; token attribution can be null, ages are estimates from block height, and funded records observed liquidity events rather than a USD liquidity valuation.
 
 ### Wallet and radar watches
 
@@ -213,11 +214,11 @@ For /api/watch/address/:address, keep the opaque cursor unchanged and pass it as
 
 The polling overlap is 120 seconds, with at most 100 remembered transaction hashes. Deduplicate by hash in the consuming agent, especially when coverage.replayPossible is true. These bounds do not cover all delayed indexing, older reorganizations or indexer gaps.
 
-The radar watch uses an ISO cursor over a ranked, liquidity-filtered listing. Its coverage is always partial: an omitted or late-indexed pool can be missed. The price-alert watch reports a threshold result and has no cursor.
+The radar watch uses an ISO cursor over a ranked, liquidity-filtered listing. Its coverage is always partial: an omitted or late-indexed pool can be missed. A pool whose liquidity is not reported yet is included with liquidityUsd: null. While the new-pool listing is unavailable the call fails without a charge; retry with the same cursor. If only its second page is missing, the cursor stays in place and the next poll can repeat pools, so deduplicate by pool address. The price-alert watch reports a threshold result and has no cursor.
 
 ### Published history and scorecards
 
-The snapshot workflow writes selected scout observations to [data/scout/](data/scout/) and publishes them in git. History reads pin the index and snapshot bytes to one immutable revision, exposed through provenance.revision and commit/raw links. The payment transaction is a settlement record; it does not authenticate snapshot contents or prove capture time.
+The snapshot workflow writes selected scout observations to [data/scout/](data/scout/) and publishes them in git. History reads pin the index and snapshot bytes to one immutable revision, exposed through provenance.revision and commit/raw links. The payment transaction is a settlement record; it does not authenticate snapshot contents or prove capture time. Newer snapshots record the provider listing they were read from, and partial with a note when that listing was incomplete; older files record neither.
 
 For scorecards, days selects the latest N published snapshot days, not a strict calendar lookback. Tokens use their first sighting in that selected window, so holding periods vary. Coverage reports missing snapshots, unassessed pools and unavailable quotes. Price changes and outcomes stay null when unavailable. liquidityGone=true means observed liquidity below $100 in the selected provider pair; it is not proof that all liquidity vanished. Medians use only priced observations. These selected samples are not an exhaustive record of Base launches.
 
@@ -225,7 +226,7 @@ For scorecards, days selects the latest N published snapshot days, not a strict 
 
 Successful data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork. Unavailable observation timestamps and ages remain null. The HTTP X-Request-Id header identifies the request.
 
-Structured API errors include error, code, retryable, retryAfter and requestId. Typical statuses are 400 for invalid input, 413 for an oversized body, 429 for rate limits, 502 for unavailable upstreams and 504 for deadlines. A settlement attempt with an unknown outcome reports paymentOutcome: "unknown" and retryable: false. Follow Retry-After when provided; do not automatically retry an ambiguous signed payment.
+Structured API errors include error, code, retryable, retryAfter and requestId. Typical statuses are 400 for invalid input, 413 for an oversized body, 429 for rate limits, 502 for unavailable upstreams and 504 for deadlines. A payment the facilitator declines at settlement returns 402 with code PAYMENT_DECLINED and a reason. A settlement attempt with an unknown outcome reports paymentOutcome: "unknown" and retryable: false without a PAYMENT-RESPONSE header, plus settlementTransaction if a transfer was already broadcast. Follow Retry-After when provided; do not automatically retry an ambiguous signed payment.
 
 The free /api/health endpoint reports liveness. /api/ready checks facilitator support and the Base RPC with a bounded probe, caches the result for 15 seconds, and returns 503 when not ready. Readiness is not a guarantee that every data provider is available.
 

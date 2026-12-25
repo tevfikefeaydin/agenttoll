@@ -67,17 +67,19 @@ Optional parameters do not change prices. Invalid inputs return 400. Inspect sou
 
 Wallet watches return an opaque cursor. Pass it unchanged as since, and drain hasMore pages before scheduled polling resumes. A call reads one provider page; coverage.complete/partial report whether the scan drained. The overlap is 120 seconds and cursor deduplication remembers at most 100 hashes; consumers should deduplicate by transaction hash. coverage.replayPossible flags possible replays. Older reorganizations, indexer gaps and arbitrary indexing delays are outside this bounded coverage. An initial ISO timestamp is accepted.
 
-Radar watches use an ISO cursor over a ranked liquidity-filtered listing and always report partial coverage. Omitted or late-indexed pools can be missed. They are not an exhaustive event stream.
+Radar watches use an ISO cursor over a ranked liquidity-filtered listing and always report partial coverage. Omitted or late-indexed pools can be missed. They are not an exhaustive event stream. liquidityUsd is null for a pool whose liquidity is not reported yet. While the new-pool listing is unavailable the call fails without a charge; retry with the same cursor. If only its second page is missing, the cursor stays in place, so deduplicate by pool address.
+
+Market values a listing provider does not report are null, not zero. basename: null with partial: true means the name lookup failed; read note.
 
 Safety cannot be clear merely because provider fields are absent. Unknown checks stay unknown; detected failures can still produce high-risk. No verdict guarantees safety. Reverse Basenames are forward-verified against the original address.
 
 Scorecard days selects the latest N published snapshot days, not a calendar lookback or a fixed return horizon. First-sighting holding periods vary. Missing snapshots, unassessed pools and unavailable current quotes are reported separately. Null price changes/outcomes are not losses. liquidityGone=true means observed liquidity below $100 in the selected provider pair, not proof all liquidity vanished. Medians use priced rows only.
 
-History/index reads are pinned to provenance.revision, an immutable git SHA. It identifies published bytes. A payment receipt does not authenticate snapshot contents or prove capture time.
+History/index reads are pinned to provenance.revision, an immutable git SHA. It identifies published bytes. A payment receipt does not authenticate snapshot contents or prove capture time. Newer snapshots record the provider listing they were read from, and partial with a note when it was incomplete; older files record neither.
 
 ## Response and deployment contract
 
-Data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork; unknown timestamps/ages are null. X-Request-Id identifies the HTTP request. Errors include error, code, retryable, retryAfter and requestId. Rate limits return 429; upstream failures 502; deadlines 504. An unknown settlement outcome can return paymentOutcome: "unknown" and retryable: false. Read Retry-After before a retry and inspect signed-payment state first.
+Data responses include meta.requestId, servedAt, observedAt, ageSeconds, dataNetwork and paymentNetwork; unknown timestamps/ages are null. X-Request-Id identifies the HTTP request. Errors include error, code, retryable, retryAfter and requestId. Rate limits return 429; upstream failures 502; deadlines 504. A payment declined at settlement returns 402 with code PAYMENT_DECLINED and a reason. An unknown settlement outcome returns paymentOutcome: "unknown" and retryable: false without a PAYMENT-RESPONSE header, plus settlementTransaction if a transfer was already broadcast. Send signed requests with GET; a signed HEAD request returns 400. Read Retry-After before a retry and inspect signed-payment state first.
 
 Server ADDRESS is mandatory. NETWORK accepts base-sepolia (default) or base and controls payment only. Default mainnet settlement requires CDP_API_KEY_ID and CDP_API_KEY_SECRET. PUBLIC_URL declares the public service URL; TRUST_PROXY must match the actual proxy topology. REQUEST_TIMEOUT_MS defaults to 25000. Per-instance IP limits are 60 free API/discovery and 600 paid-route requests per minute, including quotes/retries; they are not shared across deployments.
 

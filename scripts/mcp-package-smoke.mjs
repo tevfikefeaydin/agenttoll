@@ -2,7 +2,7 @@
 //   --registry-version VERSION --expected-artifact DIR | --verify-artifact DIR]
 // Build/pack once, independently install and test those bytes, then publish those bytes.
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -67,9 +67,7 @@ if (values['--verify-artifact']) {
       [metadata] = JSON.parse(npm(['pack', source, '--json', '--ignore-scripts', '--prefer-online', '--registry=https://registry.npmjs.org', '--pack-destination', sandbox], values['--registry-version'] ? sandbox : path.join(root, 'mcp')));
       assert.equal(metadata.version, version);
       assert.equal(path.basename(metadata.filename), metadata.filename);
-      for (const file of ['dist/server.js', 'dist/payment-policy.js', 'dist/endpoint-manifest.js', 'dist/version.js']) {
-        assert.ok(metadata.files.some(entry => entry.path === file), `Missing ${file}`);
-      }
+      assert.ok(metadata.files.some(entry => entry.path === 'dist/server.js'), 'Missing dist/server.js');
       assert.ok(metadata.files.every(entry => !entry.path.startsWith('/') && !entry.path.split('/').includes('..')), 'Unsafe archive member');
       tarball = path.join(sandbox, metadata.filename);
       assert.equal(integrity(tarball), metadata.integrity);
@@ -77,9 +75,18 @@ if (values['--verify-artifact']) {
     const testedIntegrity = integrity(tarball);
     if (expected) assert.equal(testedIntegrity, expected.integrity, 'Registry bytes differ from tested release artifact');
     writeFileSync(path.join(sandbox, 'package.json'), JSON.stringify({ name: 'agenttoll-consumer-verification', version: '1.0.0', private: true }));
-    console.log(`Installing actual @tevfikefenew/agenttoll-mcp@${version} tarball with freshly resolved dependencies outside the repository...`);
+    console.log(`Installing actual @tevfikefenew/agenttoll-mcp@${version} tarball outside the repository...`);
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--package-lock=true', '--registry=https://registry.npmjs.org', tarball]);
-    const consumer = await verifyConsumer(sandbox, version);
+    // A published version can be one of those that still installed their libraries, up to 0.14.2. This checkout's build cannot.
+    const { dependencies } = JSON.parse(readFileSync(path.join(sandbox, 'node_modules/@tevfikefenew/agenttoll-mcp/package.json'), 'utf8'));
+    const bundled = !values['--registry-version'] || !dependencies;
+    if (bundled) assert.deepEqual(readdirSync(path.join(sandbox, 'node_modules')).filter(name => !name.startsWith('.')), ['@tevfikefenew'], 'The package installed dependencies');
+    // The test client's libraries stay out of the package's reach, so one that is missing from the package is missing here too.
+    const clientRoot = path.join(sandbox, 'client');
+    mkdirSync(clientRoot);
+    writeFileSync(path.join(clientRoot, 'package.json'), JSON.stringify({ name: 'agenttoll-test-client', version: '1.0.0', private: true }));
+    npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--registry=https://registry.npmjs.org', '@modelcontextprotocol/sdk@^1.30.0', 'viem@^2.55.10'], clientRoot);
+    const consumer = await verifyConsumer({ sandbox, clientRoot, version, bundled });
     assert.equal(integrity(tarball), testedIntegrity, 'Tarball changed while being tested');
     const report = { package: '@tevfikefenew/agenttoll-mcp', version, filename: 'agenttoll-mcp.tgz', integrity: testedIntegrity,
       verifiedAt: new Date().toISOString(), source: values['--registry-version'] ? 'public-npm' : 'local-tarball',

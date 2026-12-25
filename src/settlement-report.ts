@@ -195,8 +195,10 @@ export function summarizePaymentRows(input: Iterable<Row | null>, additionalOper
     const validV2 = consistentV2(row);
     const signed = row.paymentSubmitted === true && ['payment-signature', 'both'].includes(String(row.paymentHeader));
 
+    // A transfer with an unknown outcome is logged with its hash. That alone claims no settlement.
     const claimsSettlement = row.paymentStage === 'settled' || row.settlementConfirmed === true ||
-      ['settlementTransaction', 'settlementAmount', 'settlementAsset', 'settlementNetwork'].some(key => row[key] !== undefined && row[key] !== null);
+      [...(row.paymentStage === 'unknown' ? [] : ['settlementTransaction']), 'settlementAmount', 'settlementAsset', 'settlementNetwork']
+        .some(key => row[key] !== undefined && row[key] !== null);
     if (!validV2 && !claimsSettlement) continue;
     if (validV2) paymentDiagnostics.add(row, canonicalRoute(String(row.route ?? row.path ?? '')));
     if (validV2 && row.paymentStage === 'quote' && row.paymentSubmitted === false && row.status === 402 && row.paymentHeader === 'none') quotes++;

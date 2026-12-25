@@ -325,11 +325,29 @@ test("snapshot: a complete nonempty scout fixture preserves pool observations", 
     createdAt: `${date}T06:00:00.000Z`, priceUsd: 0.1, liquidityUsd: 18000, volume24hUsd: 2500,
     safety: { verdict: "caution", failed: [], warnings: ["deployer"], unchecked: ["liquidity"] },
   };
-  const result = run("snapshot", { env: { AGENT_PRIVATE_KEY: key }, body: {
-    ...scout, pools: [pool], summary: { ...scout.summary, found: 1, checked: 1, caution: 1 },
-  } });
-  assert.equal(result.status, 0, result.messages);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(result.data, `${date}.json`), "utf8")).pools, [pool]);
+  const capture = (extra: object, observed: object) => {
+    const result = run("snapshot", { env: { AGENT_PRIVATE_KEY: key }, body: {
+      ...scout, ...extra, pools: [observed], summary: { ...scout.summary, found: 1, checked: 1, caution: 1 },
+    } });
+    assert.equal(result.status, 0, result.messages);
+    const bytes = fs.readFileSync(path.join(result.data, `${date}.json`));
+    validateSnapshot("scout", bytes);
+    return JSON.parse(bytes.toString());
+  };
+  const complete = capture({ source: "geckoterminal-new-pools" }, pool);
+  assert.deepEqual(complete.pools, [pool]);
+  assert.deepEqual([complete.listing, "partial" in complete, "note" in complete], ["geckoterminal-new-pools", false, false]);
+  // A day read from the fallback listing must say so, and a missing market value stays unknown.
+  const unpriced = { ...pool, priceUsd: null, volume24hUsd: null };
+  const fallback = capture({ source: "geckoterminal-recent-volume", partial: true, note: "The new-pool listing was unavailable." }, unpriced);
+  assert.deepEqual(fallback.pools, [unpriced]);
+  assert.deepEqual([fallback.listing, fallback.partial, fallback.note],
+    ["geckoterminal-recent-volume", true, "The new-pool listing was unavailable."]);
+  const { listing: _listing, ...older } = complete;
+  validateSnapshot("scout", Buffer.from(JSON.stringify(older)));
+  for (const [extra, refused] of [[{ note: "0x" + "e".repeat(40) }, "scout.note"], [{ partial: "yes" }, "scout.partial"], [{ payer: "x" }, "scout has an unknown field"]] as const) {
+    assert.throws(() => validateSnapshot("scout", Buffer.from(JSON.stringify({ ...complete, ...extra }))), { message: `Unsafe snapshot schema: ${refused}` });
+  }
 });
 
 test("keep-warm: an unknown catalogue path is rejected before HTTP", () => {
