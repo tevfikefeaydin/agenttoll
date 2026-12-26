@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-26",
+  "at": "2026-12-26T05:54:21.962Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "1 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 4,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "FlyTrader / ETH 1%",
+      "pool": "0xab7b01252f910d482d0e7386ca60167adcddc55b7bccb4903e82b8a341d6a3a9",
+      "token": "0x5d39b1ba2547c115f36f15939b2707c31e180725",
+      "createdAt": "2026-12-26T05:51:02Z",
+      "priceUsd": 0.000222163314216367,
+      "volume24hUsd": 59209.2693996505,
+      "liquidityUsd": 43242.6261,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Eden / WETH 0.01%",
+      "pool": "0x5e56d7cf20ab5461862c9e6e19182178930f25df4c8a6e58c78dba3a8a2a6ba3",
+      "token": "0x21fb5cb1942048d207e03b68d043329ebf3aaba3",
+      "createdAt": "2026-12-26T05:45:25Z",
+      "priceUsd": 5.3359484301657e-7,
+      "volume24hUsd": 36095.5078362636,
+      "liquidityUsd": 42994.9296,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Clanker / WETH",
+      "pool": "0xca95f610bafa146a6699c922d71aa8ef2d3c68a8",
+      "token": "0xd3ea62aec145e20c89861f046276bbb658ed5368",
+      "createdAt": "2026-12-26T05:39:33Z",
+      "priceUsd": 0.0000258538694639907,
+      "volume24hUsd": 16927.0782090694,
+      "liquidityUsd": 205476.3847,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "RATTLE / WETH",
+      "pool": "0xa84f25fca4fc581d4b7cbb0e047e7d5f83442cbf",
+      "token": "0xc472f6ba123a91b5e823944ca0a0912db8bc256b",
+      "createdAt": "2026-12-26T05:50:33Z",
+      "priceUsd": 0.00000958762713310787,
+      "volume24hUsd": 2448.2917244016,
+      "liquidityUsd": 142876.4136,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
