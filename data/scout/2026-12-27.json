@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-27",
+  "at": "2026-12-27T05:46:56.518Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "1 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 4,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Hedwig / ETH 1%",
+      "pool": "0x24ac7e2d85e891d6ab4f99ab350de48961d35c2a06936797eb80dd123b3792eb",
+      "token": "0x66050bd953d191322913ba86318fa47eea23b000",
+      "createdAt": "2026-12-27T05:44:44Z",
+      "priceUsd": 0.000197105220386968,
+      "volume24hUsd": 34119.9947289409,
+      "liquidityUsd": 40115.574,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "verified",
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "TIM / ETH 1%",
+      "pool": "0x45053ba4f7da7f094c9e86891fa4228b4853b1d51cff82690738e3bd95e6ae74",
+      "token": "0xd303b44de9fba1c38ab06d2e93cbe108372cd580",
+      "createdAt": "2026-12-27T05:44:47Z",
+      "priceUsd": 0.0000680937985201805,
+      "volume24hUsd": 30999.4464211367,
+      "liquidityUsd": 20899.4293,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "verified",
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "BIDEN / WETH",
+      "pool": "0x72beb704af182bb2f7eae1ada0dfc024326c49e2",
+      "token": "0xfe09a911f3120df5bedc95aeb47156e455f3aaa5",
+      "createdAt": "2026-12-27T05:33:30Z",
+      "priceUsd": 0.00000180629078530715,
+      "volume24hUsd": 1639.1433423551,
+      "liquidityUsd": 16973.2907,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "QNT / WETH",
+      "pool": "0x4c5a0142e384fdb18be8aad28ca4d31f7dc49bbb4c1120512356ee6c43f2b4f9",
+      "token": "0x7716bbea3d66c55eb897b3690400e485123276a0",
+      "createdAt": "2026-12-27T05:44:38Z",
+      "priceUsd": 0.000108904962948587,
+      "volume24hUsd": 0.1218421396,
+      "liquidityUsd": 107828.6623,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "verified",
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
