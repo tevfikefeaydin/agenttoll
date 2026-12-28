@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-28",
+  "at": "2026-12-28T06:36:38.474Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "2 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "TRUMP / WETH",
+      "pool": "0x04dc5465ddac9922a3b91eafa45d55d65586c65d",
+      "token": "0x957700fceaf2ffa44ac31cdb0df56b4d1395998a",
+      "createdAt": "2026-12-28T06:30:43Z",
+      "priceUsd": 0.0000102348627327409,
+      "volume24hUsd": 7116.2398432905,
+      "liquidityUsd": 185211.2682,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Tobi / WETH",
+      "pool": "0x4ba5aacf0d5486887941c9145ac50ffc023028fd",
+      "token": "0x6f96de9b980937ef394a1b9911758242a20a91cc",
+      "createdAt": "2026-12-28T06:30:27Z",
+      "priceUsd": 0.0000096481650694798,
+      "volume24hUsd": 3621.1653327701,
+      "liquidityUsd": 100316.7082,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "LIANG / WETH",
+      "pool": "0x7204cc35665647353c4ed9c000c566de5baf5816",
+      "token": "0x47f436c7c58cf58a3edc407bd2df9ebd0f064de3",
+      "createdAt": "2026-12-28T06:35:08Z",
+      "priceUsd": 0.00000731231961033864,
+      "volume24hUsd": 798.1068133042,
+      "liquidityUsd": 138659.6371,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "MAGMA / WETH",
+      "pool": "0x71ce58d3441e138533dc3a698c405d26af29131e",
+      "token": "0x4fa67e3db9e6eabb84742ba620995d8b5fd31a7e",
+      "createdAt": "2026-12-28T06:35:10Z",
+      "priceUsd": 0.00000327062295563999,
+      "volume24hUsd": 215.0072460078,
+      "liquidityUsd": 62608.7664,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "liquidity"
+        ],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "owner-powers"
+        ]
+      }
+    }
+  ]
+}
