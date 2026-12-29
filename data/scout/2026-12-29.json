@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-29",
+  "at": "2026-12-29T07:09:18.763Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "2 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 3,
+    "unchecked": 1,
+    "highRisk": 0,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "QUANT / ETH 1%",
+      "pool": "0xeef142333dd06d933ce2a6c85bcf89c7994dc5d0bf35c9104e340e9449a54abc",
+      "token": "0x08958a0f4e4f64e56eeb6028e177c57adf29bd4f",
+      "createdAt": "2026-12-29T07:07:46Z",
+      "priceUsd": 0.000147617997245937,
+      "volume24hUsd": 26226.8274857679,
+      "liquidityUsd": 34686.4157,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "QUANT / ETH 1%",
+      "pool": "0x8e8b26c5a0e95c68527564aeb62dcd82f972c18f00b2c3e26b776c7523aa6ab2",
+      "token": "0x9ad07dc0df82bff4dccf1c6305fccefe1a9c4975",
+      "createdAt": "2026-12-29T07:07:42Z",
+      "priceUsd": 0.0000414877801386253,
+      "volume24hUsd": 12390.3637807017,
+      "liquidityUsd": 16251.6344,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ALM / WETH",
+      "pool": "0x4ed5b30825e7594f22c8b87856198ccb8c1f5d00",
+      "token": "0x9b03982c7fb0622cc710cb8f688a5aa5a6ed2bb9",
+      "createdAt": "2026-12-29T07:06:09Z",
+      "priceUsd": 0.00000769538879079533,
+      "volume24hUsd": 1742.4256597883,
+      "liquidityUsd": 142099.0138,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Ca / ETH 0.01%",
+      "pool": "0xe962eeca51978cd0ec93b7741cf124cdf0d84646caeecd58ba0e2a6c5cb168ba",
+      "token": "0xb200000000000000000000965fec3df44630dbe1",
+      "createdAt": "2026-12-29T07:08:23Z",
+      "priceUsd": 0.0000300565179613825,
+      "volume24hUsd": 0.628772,
+      "liquidityUsd": 30052.9262,
+      "safety": null
+    }
+  ]
+}
