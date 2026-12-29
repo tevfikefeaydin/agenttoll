@@ -48,6 +48,16 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
   let networkName = "the quoted network";
   let signed = false;
   let signing = false;
+  function unknownPayment(status?: number, transaction?: unknown): BrowserPaymentOutcome {
+    const tx = typeof transaction === "string" && /^0x[0-9a-fA-F]{64}$/.test(transaction) ? transaction : undefined;
+    show('<span class="bad">Payment outcome unknown.</span>' +
+      (status ? ' <code>HTTP ' + status + '</code>' : '') +
+      '<p class="dim">The authorization may still be valid and the payment may still settle. Do not pay again. ' +
+      'Check your wallet and receipt on ' + esc(networkName) + '.</p>' +
+      (tx ? '<p>Settlement transaction <code>' + tx + '</code></p>' : ''), "err");
+    return { status: "failed", authorizationPossible: true };
+  }
+
   let deadline: ReturnType<typeof createPaymentDeadline> | undefined;
   try {
     deadline = createPaymentDeadline(options.timeoutMs ?? 120_000);
@@ -116,20 +126,29 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
     if (!response.ok) {
       // The server refused before the wallet was asked to sign.
       if (!signed) throw new Error(`Expected a payment quote, received HTTP ${response.status}.`);
-      let reason = "";
-      try {
-        const header = response.headers.get("payment-required");
-        // A payment declined at settlement carries no new quote; its body names the reason.
-        reason = String((header ? (JSON.parse(atob(header)) as { error?: string }).error :
-          (await operation.run(() => response.json()) as { reason?: string }).reason) ?? "");
-      } catch { /* Fall back to the HTTP status. */ }
-      const noFunds = /reverted|insufficient|exceeds balance/i.test(reason);
-      show('<span class="bad">Payment did not complete.</span><p class="dim">' +
-        (noFunds ? `This wallet needs USDC on ${esc(config.name)}. USDC on another network cannot pay this quote.` :
-          'The server returned: <code>' + esc(reason || `HTTP ${response.status}`) + '</code>. Check your wallet before retrying an authorized payment.') + '</p>', "err");
-      return { status: "failed", authorizationPossible: signed || signing };
+      const body = await operation.run(() => response.json()).catch(() => null);
+      // A validated x402 quote can carry a verification refusal before settlement.
+      if (response.status === 402 && body?.x402Version === 2 && body.paymentOutcome === undefined) {
+        const funds = /insufficient|exceeds balance/i.test(body.error);
+        show('<span class="bad">Payment verification refused.</span><p class="dim">' +
+          (funds ? `This wallet needs USDC on ${esc(config.name)}. ` : "") +
+          'Check your wallet before authorizing another payment.</p>', "err");
+        return { status: "failed", authorizationPossible: true };
+      }
+      if (response.status !== 402 || body?.paymentOutcome !== "declined") {
+        return unknownPayment(response.status, body?.settlementTransaction);
+      }
+      const detail = body.reason === "insufficient_funds"
+        ? `This wallet needs USDC on ${esc(config.name)}. USDC on another network cannot pay this quote.`
+        : body.reason === "invalid_transaction_state"
+          ? "The server reported <code>invalid_transaction_state</code>. Check your wallet and receipt."
+          : "Check your wallet and receipt.";
+      show('<span class="bad">Payment declined at settlement.</span><p class="dim">' + detail +
+        ' Do not pay again while the authorization may still be valid.</p>', "err");
+      return { status: "failed", authorizationPossible: true };
     }
     const data = await operation.run(() => response.json());
+    if (signed && data?.paymentOutcome === "unknown") return unknownPayment(response.status, data.settlementTransaction);
     let tx: string | undefined;
     try {
       const header = response.headers.get("payment-response");
@@ -141,14 +160,14 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
       '<pre class="mini">' + esc(JSON.stringify(data, null, 2)) + '</pre>') +
       (tx ? '<div class="kv"><span>settled</span><b><a href="' + config.explorer + '/tx/' + tx + '" target="_blank" rel="noopener">view on BaseScan ↗</a></b></div>' : ''), "ok");
     return { status: "delivered", data, transaction: tx ?? null, network, signed };
-  } catch (failure) {
-    // Once the wallet was asked, the client wraps the reason in advice for agents. This page gives its own.
-    const error = signed || signing ? (failure as Error)?.cause ?? failure : failure;
+  } catch (error) {
+    // Transport and decoding errors cannot establish whether an authorization settled.
+    if (signed || signing) return unknownPayment();
     const message = (error as Error)?.message ?? String(error);
     let friendly = requestProblem(error);
     let hint = "";
     if (((error as { code?: unknown } | null)?.code === 4001 || /rejected|denied|4001/i.test(message)) && !/invalid_signature/i.test(message)) {
-      friendly = signed ? "The wallet request was rejected. Check your wallet before retrying the authorized payment." : "You rejected the wallet request; no payment was submitted.";
+      friendly = "You rejected the wallet request; no payment was submitted.";
     } else if (/insufficient|balance|transfer amount exceeds/i.test(message)) {
       friendly = `That wallet needs USDC on ${networkName}.`;
     } else if (/invalid_payload|invalid_signature|verify/i.test(message)) {
@@ -165,11 +184,9 @@ export async function pay(endpoint: string, show: Show, options: BrowserPaymentO
         ? '<p class="dim">This is a smart contract wallet. The facilitator may not support its signature format; try a regular EOA wallet.</p>'
         : '<p class="dim">Check the wallet and the server error before retrying. If this persists, report it on <a href="https://github.com/tevfikefeaydin/agenttoll/issues">GitHub</a>.</p>';
     }
-    hint += signed || signing
-      ? '<p class="dim">A payment authorization may still be valid. Inspect your wallet and receipt before paying again.</p>'
-      : '<p class="dim">Nothing was charged.</p>';
+    hint += '<p class="dim">Nothing was charged.</p>';
     show('<span class="bad">' + esc(friendly) + '</span>' + hint, "err");
-    return { status: "failed", authorizationPossible: signed || signing };
+    return { status: "failed", authorizationPossible: false };
   } finally { deadline?.close(); }
 }
 

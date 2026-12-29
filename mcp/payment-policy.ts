@@ -221,6 +221,26 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
     return validateQuote(value, url);
   }
 
+  // Gateways can return JSON with their own error and retry advice.
+  async function knownFailure(response: Response, url: URL): Promise<boolean> {
+    const body: unknown = await response.json().catch(() => null);
+    if (!record(body) || typeof body.error !== "string" || !body.error.trim()) return false;
+    if (body.paymentOutcome === "unknown") return body.retryable === false;
+    if (response.status === 402) {
+      if (body.code === "PAYMENT_DECLINED") return body.paymentOutcome === "declined" && body.retryable !== true;
+      if (body.paymentOutcome !== undefined) return false;
+      try { validateQuote(body, url); return true; } catch { return false; }
+    }
+    const codes: Record<number, string[]> = {
+      400: ["BAD_REQUEST", "MALFORMED_PAYMENT"], 404: ["NOT_FOUND"], 413: ["PAYLOAD_TOO_LARGE"],
+      429: ["RATE_LIMITED"], 502: ["UPSTREAM_UNAVAILABLE"], 503: ["OVERLOADED", "ENDPOINT_PAUSED", "NOT_READY"],
+      504: ["REQUEST_TIMEOUT"],
+    };
+    return body.paymentOutcome === undefined && typeof body.code === "string" &&
+      codes[response.status]?.includes(body.code) === true && typeof body.retryable === "boolean" &&
+      typeof body.requestId === "string" && !!body.requestId.trim() && body.requestId === response.headers.get("x-request-id");
+  }
+
   function makeRequest(input: string | URL | Request, init?: RequestInit) {
     const url = requestUrl(input);
     const request = new Request(input instanceof Request ? input : url, init);
@@ -301,13 +321,19 @@ export function createPaymentClient(network: string, signer?: ClientEvmSigner, o
       const paid = await fetchOnce(new Request(request, { headers, signal: deadline.signal, redirect: "manual" }), deadline);
       if (paid.ok) { reserved -= reservation; spent += reservation; reservation = 0n; }
       // Any signed failure remains reserved. An HTTP error cannot revoke a redeemable authorization.
-      if (paid.ok || await apiReason(paid.clone())) return paid;
-      // An error without the API's own reason, such as a proxy's page, leaves the payment open. Say so in the API's words.
-      const unknown = new Headers(paid.headers);
-      unknown.set("content-type", "application/json");
+      if (paid.ok || await knownFailure(paid.clone(), url)) return paid;
+      // Scheduled clients read refusal codes from x402 headers on body-less 402s.
+      // Do not forward gateway retry instructions or stale body metadata.
+      const headersOut = new Headers({ "content-type": "application/json" });
+      if (paid.status === 402) {
+        for (const name of ["payment-required", "payment-response"]) {
+          const value = paid.headers.get(name);
+          if (value) headersOut.set(name, value);
+        }
+      }
       return new Response(JSON.stringify({
-        error: `${unsettled()} The API gave no reason (HTTP ${paid.status}).`, paymentOutcome: "unknown", retryable: false,
-      }), { status: paid.status, statusText: paid.statusText, headers: unknown });
+        error: `${unsettled()} No confirmed payment result (HTTP ${paid.status}).`, paymentOutcome: "unknown", retryable: false,
+      }), { status: paid.status, statusText: paid.statusText, headers: headersOut });
     } catch (error) {
       // Before a signature nothing can be charged. After it, repeating the call can pay twice.
       if (!signed && !signing) throw error;

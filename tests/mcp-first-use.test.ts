@@ -67,7 +67,7 @@ test("a refused payment returns its reason, not the whole quote again", async (t
   const mcp = await connect(t, generatePrivateKey());
   for (const [body, expected] of [
     [{ ...quote, error: "insufficient_funds" }, /refused \(insufficient_funds\)\. The paying wallet needs USDC/],
-    [{ error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "invalid_transaction_state" }, /refused \(invalid_transaction_state\)\.$/],
+    [{ error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", paymentOutcome: "declined", reason: "invalid_transaction_state" }, /refused \(invalid_transaction_state\)\.$/],
   ] as const) {
     refusal = body;
     const { failed, text } = await mcp.call("get_price", { symbol: "eth" });
@@ -83,7 +83,8 @@ test("an error without the API's own reason says whether a signed payment can st
     [true, 504, "", /returned 504: .*0\.001000 USDC payment was already signed and may still settle\. Check the wallet/],
     [true, 502, page, /returned 502: .*may still settle.*"paymentOutcome":"unknown","retryable":false/],
     [true, 402, "{}", /returned 402: .*may still settle/],
-    [true, 502, JSON.stringify({ error: "Upstream data is unavailable", retryable: true }), /returned 502: \{"error":"Upstream data is unavailable","retryable":true\}$/],
+    [true, 502, JSON.stringify({ error: "Bad Gateway", retryable: true }), /may still settle.*"paymentOutcome":"unknown","retryable":false/],
+    [true, 402, JSON.stringify({ error: "Gateway failure" }), /may still settle/],
     [false, 502, page, /returned 502: <html>Bad Gateway<\/html>$/],
   ] as const) {
     globalThis.fetch = async (input, init) => new Request(input, init).headers.has("payment-signature") === signed
@@ -92,6 +93,19 @@ test("an error without the API's own reason says whether a signed payment can st
     const { failed, text } = await (await connect(t, generatePrivateKey())).call("get_price", { symbol: "eth" });
     assert.equal(failed, true);
     assert.match(text, expected);
+  }
+});
+
+test("only correlated API errors retain retry advice after signing", async (t) => {
+  const body = { error: "Upstream data is unavailable", code: "UPSTREAM_UNAVAILABLE", requestId: "test", retryable: true };
+  const mcp = await connect(t, generatePrivateKey());
+  for (const id of ["wrong", "test"]) {
+    globalThis.fetch = async (input, init) => new Request(input, init).headers.has("payment-signature")
+      ? Response.json(body, { status: 502, headers: { "x-request-id": id } })
+      : new Response(null, { status: 402, headers: { "payment-required": Buffer.from(JSON.stringify(quote)).toString("base64") } });
+    const { failed, text } = await mcp.call("get_price", { symbol: "eth" });
+    assert.equal(failed, true);
+    assert.match(text, id === "test" ? /"retryable":true/ : /may still settle.*"retryable":false/);
   }
 });
 

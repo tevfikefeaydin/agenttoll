@@ -22,7 +22,7 @@ Use Node.js 22 or newer. Leave `AGENT_PRIVATE_KEY` unset. Add the `agenttoll` en
   "mcpServers": {
     "agenttoll": {
       "command": "npx",
-      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.2"]
+      "args": ["-y", "@tevfikefenew/agenttoll-mcp@0.14.3"]
     }
   }
 }
@@ -31,12 +31,12 @@ Use Node.js 22 or newer. Leave `AGENT_PRIVATE_KEY` unset. Add the `agenttoll` en
 If your client asks for a launch command, use the following instead. The process waits for MCP messages on standard input.
 
 ```bash
-npx -y @tevfikefenew/agenttoll-mcp@0.14.2
+npx -y @tevfikefenew/agenttoll-mcp@0.14.3
 ```
 
 **First start.** The first start downloads the package, which can take half a minute. If your client gives up sooner, run the command above once in a terminal, press Ctrl+C when it says the server is ready, and restart the client. If it later says `agenttoll-mcp: not found`, that download was cut off: delete the `_npx` folder inside the directory that `npm config get cache` prints, then start again.
 
-**Upgrading from the unscoped package?** Replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.2` and restart the server. The executable name and environment variables stay the same.
+**Upgrading from the unscoped package?** Replace the package argument with `@tevfikefenew/agenttoll-mcp@0.14.3` and restart the server. The executable name and environment variables stay the same.
 
 ### Try a free price comparison
 

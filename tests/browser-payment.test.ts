@@ -254,11 +254,16 @@ test("a facilitator failure is shown as an error with the quoted network", async
   assert.doesNotMatch(fixture.shown.at(-1)?.html ?? "", /nothing was charged/i);
 });
 
+test("a verified refusal quote still explains insufficient funds", async () => {
+  const fixture = browser({ settlement: { status: 402, body: { ...quote(), error: "insufficient_funds" } } });
+  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  assert.match(fixture.shown.at(-1)?.html ?? "", /verification refused.*needs USDC on Base mainnet/);
+  assert.equal(result?.authorizationPossible, true);
+});
+
 for (const [name, settlement, wording] of [
   ["declined for lack of funds", { status: 402, body: { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "insufficient_funds", paymentOutcome: "declined" } }, /needs USDC on Base mainnet/],
-  ["declined for another reason", { status: 402, body: { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "invalid_transaction_state", paymentOutcome: "declined" } }, /<code>invalid_transaction_state<\/code>\. Check your wallet/],
-  ["answered by a proxy", { status: 502, body: null }, /<code>HTTP 502<\/code>\. Check your wallet/],
-  ["left unconfirmed", { status: 504, body: { error: "Payment settlement could not be confirmed", code: "REQUEST_TIMEOUT", paymentOutcome: "unknown" } }, /<code>HTTP 504<\/code>\. Check your wallet/],
+  ["declined for another reason", { status: 402, body: { error: "Payment was declined at settlement; no data was returned", code: "PAYMENT_DECLINED", reason: "invalid_transaction_state", paymentOutcome: "declined" } }, /Payment declined at settlement.*<code>invalid_transaction_state<\/code>\. Check your wallet/],
 ] as const) {
   test(`a signed payment ${name} is explained and never described as free`, async () => {
     const fixture = browser({ settlement });
@@ -269,13 +274,38 @@ for (const [name, settlement, wording] of [
   });
 }
 
-test("a connection lost after signing keeps the page's own wording and warns about the open authorization", async () => {
-  const fixture = browser({ lostAfterSigning: true });
-  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+function assertUnknownPayment(fixture: ReturnType<typeof browser>, result: unknown) {
   const message = fixture.shown.at(-1)?.html ?? "";
-  assert.match(message, /The server could not be reached\. Check your internet connection\..*authorization may still be valid/s);
-  assert.doesNotMatch(message, /nothing was charged|already signed|before repeating this call/i);
+  assert.equal(fixture.shown.at(-1)?.tone, "err");
+  assert.match(message, /payment outcome unknown/i);
+  assert.match(message, /may still settle.*do not pay again.*check your wallet and receipt/is);
+  assert.doesNotMatch(message, /nothing was charged|no payment was submitted|did not complete|declined|retry|try again|needs USDC|failed to fetch|paid &amp; delivered/i);
   assert.deepEqual(result, { status: "failed", authorizationPossible: true });
+  assert.equal(fixture.requests.filter(request => request.headers.has("payment-signature")).length, 1);
+  return message;
+}
+
+for (const [name, options] of [
+  ["a lost connection", { lostAfterSigning: true }],
+  ["a proxy error", { settlement: { status: 502, body: null } }],
+  ["an ambiguous server error", { settlement: { status: 500, body: { error: "Retry now", reason: "insufficient_funds" } } }],
+  ["an unconfirmed settlement", { settlement: { status: 504, body: { error: "Retry now", paymentOutcome: "unknown", retryable: false, settlementTransaction: "<b>retry</b>" } } }],
+  ["an unknown outcome with HTTP success", { settlement: { status: 200, body: { paymentOutcome: "unknown" } } }],
+] as const) {
+  test(`${name} after signing warns against a second payment`, async () => {
+    const fixture = browser(options);
+    const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+    assertUnknownPayment(fixture, result);
+  });
+}
+
+test("an unknown settlement shows the transaction hash for checking without claiming success", async () => {
+  const hash = "0x" + "ab".repeat(32);
+  const fixture = browser({ settlement: { status: 504, body: {
+    error: "Check before retrying", paymentOutcome: "unknown", retryable: false, settlementTransaction: hash,
+  } } });
+  const result = await pay(API + ENDPOINT, fixture.show, { quote: quote() });
+  assert.ok(assertUnknownPayment(fixture, result).includes(hash));
 });
 
 test("an unfinished browser fetch is aborted and reported as a timeout", async () => {
@@ -367,6 +397,7 @@ test("timing out while the wallet signature is pending reports a possible author
   const request = provider.request.bind(provider);
   provider.request = (args: { method: string }) => args.method === "eth_signTypedData_v4" ? new Promise(() => {}) : request(args);
   const result = await pay(API + ENDPOINT, fixture.show, { quote: quote(), timeoutMs: 250 });
+  assert.match(fixture.shown.at(-1)?.html ?? "", /payment outcome unknown.*do not pay again/is);
   assert.equal(result?.status, "failed");
   assert.equal(result?.authorizationPossible, true);
 });
