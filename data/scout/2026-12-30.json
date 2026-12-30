@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-30",
+  "at": "2026-12-30T06:29:57.796Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "3 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "VVV / ETH 0.01%",
+      "pool": "0x2b8764534c9f5fb82cb3ebfd4939dd223441615848f5429c37eff3e2a523253d",
+      "token": "0xbbae68971020242978a4f796d36d32b72a376fa0",
+      "createdAt": "2026-12-30T06:19:31Z",
+      "priceUsd": 0.0000586019067573369,
+      "volume24hUsd": 15721.8777705555,
+      "liquidityUsd": 34749.9232,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "verified"
+        ],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "owner-powers",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "Dittmann / WETH",
+      "pool": "0x5b5ad9861eb4f904d8e68e9dcce823139480f3cf",
+      "token": "0xa84a7cda3a6e83c7810319d5233a19c8cbc65f62",
+      "createdAt": "2026-12-30T06:00:52Z",
+      "priceUsd": 0.00000826947543026616,
+      "volume24hUsd": 3759.2476811025,
+      "liquidityUsd": 70658.465,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "DARKELON / WETH",
+      "pool": "0x4d7d2f3048d625722eb996a06ff4dd36e8289c97",
+      "token": "0xdbe7efc3dc54752a973d15f672feaea660fc8353",
+      "createdAt": "2026-12-30T06:22:45Z",
+      "priceUsd": 0.0000156127333091133,
+      "volume24hUsd": 2302.796963,
+      "liquidityUsd": 193913.6423,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "7M / ETH 1%",
+      "pool": "0xc1db626288c7c61d3a9fd07b6c7e05c8a5c0140c55def530bf97fd3e1a63d418",
+      "token": "0xa6ee8089fe20a5590a777e227458c393e380dbb0",
+      "createdAt": "2026-12-30T06:07:44Z",
+      "priceUsd": 0.0000678367935343292,
+      "volume24hUsd": 1598.2177537059,
+      "liquidityUsd": 25621.0072,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
