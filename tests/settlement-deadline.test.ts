@@ -25,7 +25,7 @@ test('a submitted settlement may use the whole remaining request deadline', asyn
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/gas`;
   t.after(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
   const quote = await (await nativeFetch(url)).json();
-  const signature = Buffer.from(JSON.stringify({ x402Version: 2, accepted: quote.accepts[0], payload: { signature: '0x00', authorization: { from: payer } } })).toString('base64');
+  const signature = Buffer.from(JSON.stringify({ x402Version: 2, accepted: quote.accepts[0], payload: { signature: '0x00', authorization: { from: payer, value: quote.accepts[0].amount } } })).toString('base64');
   const response = await nativeFetch(url, { headers: { 'payment-signature': signature } });
   assert.equal(response.status, 200);
   assert.equal(verifyLimit, 8000);

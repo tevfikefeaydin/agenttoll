@@ -82,7 +82,7 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
   const quote = await nativeFetch(baseUrl + '/api/gas');
   const required = JSON.parse(Buffer.from(quote.headers.get('payment-required')!, 'base64').toString());
   await quote.arrayBuffer();
-  const payload = { x402Version: 2, accepted: required.accepts[0], payload: { signature: secret, authorization: { from: claimed } } };
+  const payload = { x402Version: 2, accepted: required.accepts[0], payload: { signature: secret, authorization: { from: claimed, value: required.accepts[0].amount } } };
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64');
   async function request(header = encode(payload), path = '/api/gas', name = 'payment-signature') {
     const res = await nativeFetch(baseUrl + path, { headers: { [name]: header, 'X-AgentToll-Client': 'agenttoll-mcp/0.14.0', 'User-Agent': secret } });
@@ -132,6 +132,27 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
     assert.deepEqual(record.paymentDiagnostic, { version: 1, code: 'requirements_mismatch', mismatchFields: ['amount'] });
     assert.equal(verifyCalls, before);
   });
+  await t.test('only a single authorization for the exact quoted amount reaches verification', async () => {
+    const amount = payload.accepted.amount;
+    const permit = (value: unknown) => ({ permit2Authorization: { permitted: { amount: value } } });
+    const before = [verifyCalls, settleCalls];
+    for (const fields of [
+      {}, { authorization: null }, { authorization: {} }, { authorization: { value: Number(amount) } },
+      { authorization: { value: '999' } }, { authorization: { value: '1001' } },
+      { ...payload.payload, ...permit(amount) }, permit('999'), permit('1001'), permit(null),
+    ]) {
+      const { res, record } = await request(encode({ ...payload, payload: { signature: secret, ...fields } }));
+      assert.equal(res.status, 402);
+      assert.equal(record.paymentPhase, 'match');
+      assert.equal(record.paymentReason, 'requirements_mismatch');
+      assert.deepEqual(record.paymentDiagnostic.mismatchFields, ['amount']);
+      assert.equal(record.facilitatorVerifyCalls, 0);
+      assert.equal(record.facilitatorSettleCalls, 0);
+    }
+    assert.deepEqual([verifyCalls, settleCalls], before);
+    const { record } = await request(encode({ ...payload, payload: { signature: secret, ...permit(amount) } }));
+    assert.equal(record.facilitatorVerifyCalls, 1);
+  });
   await t.test('legacy header and v1 payload receive explicit upgrade guidance', async () => {
     const before = verifyCalls;
     for (const [header, name] of [[encode({ x402Version: 1 }), 'x-payment'], [encode({ x402Version: 1 }), 'payment-signature']]) {
@@ -151,13 +172,15 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
   await t.test('invalid public identifiers are omitted even in a successful facilitator response', async () => {
     mode = 'invalid-identity';
     const { res, record } = await request();
-    assert.equal(res.status, 200); assert.equal(record.verifiedPayer, null); assert.equal(record.settlementTransaction, null);
+    assert.equal(res.status, 502); assert.equal(record.verifiedPayer, null); assert.equal(record.settlementTransaction, null);
+    assert.equal(record.paymentStage, 'unknown');
     assert.equal(record.settlementAmount, undefined); assert.equal(record.settlementAsset, undefined);
   });
   await t.test('settlement facts are omitted when the facilitator receipt conflicts with server requirements', async () => {
     mode = 'inconsistent-settlement';
     const { res, record } = await request();
-    assert.equal(res.status, 200); assert.equal(record.settlementTransaction, transaction);
+    assert.equal(res.status, 502); assert.equal(record.settlementTransaction, transaction);
+    assert.equal(record.paymentStage, 'unknown');
     assert.equal(record.settlementAmount, undefined); assert.equal(record.settlementAsset, undefined);
     assert.equal(record.settlementNetwork, undefined);
   });

@@ -84,6 +84,42 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     assert.notEqual((await http.processResponse(response.clone())).paymentStatus, 'settle_failed');
     assert.equal((await response.json()).paymentOutcome, 'unknown');
   });
+  await t.test('only a valid transaction matching the quoted terms confirms settlement', async () => {
+    const receipt = { success: true, transaction, network: 'eip155:84532', amount: '1000' };
+    const valid = await pay('/api/gas', [() => Response.json(receipt)]);
+    assert.equal(valid.status, 200);
+    assert.ok(valid.headers.has('payment-response'));
+    assert.equal((await logged()).settlementAmount, receipt.amount);
+
+    for (const patch of [
+      { transaction: '' }, { transaction: 'invalid-hash' }, { network: 'eip155:8453' },
+      { amount: '999' }, { amount: '1001' }, { amount: '01000' }, { errorReason: 'insufficient_funds' },
+    ]) {
+      const response = await pay('/api/gas', [() => Response.json({ ...receipt, ...patch })]);
+      const body = await response.json();
+      assert.equal(response.status, 502, JSON.stringify(patch));
+      assert.equal(settleCalls, 1);
+      assert.equal(response.headers.get('payment-response'), null);
+      assert.equal(response.headers.get('retry-after'), null);
+      assert.deepEqual([body.code, body.paymentOutcome, body.retryable, body.retryAfter],
+        ['UPSTREAM_UNAVAILABLE', 'unknown', false, null]);
+      assert.equal(body.latestBlock, undefined);
+      assert.equal(body.settlementTransaction, patch.transaction === undefined ? transaction : undefined);
+      const row = await logged();
+      assert.deepEqual([row.paymentStage, row.paymentReason, row.paymentDiagnostic.code],
+        ['unknown', 'facilitator_unavailable', 'facilitator_invalid_response']);
+      assert.equal(row.settlementTransaction, body.settlementTransaction ?? null);
+      assert.deepEqual([row.settlementAmount, row.settlementAsset, row.settlementNetwork], [undefined, undefined, undefined]);
+    }
+  });
+  await t.test('a malformed confirmation cannot erase a pending transaction', async () => {
+    const response = await pay('/api/gas', [() => refused('settlement_pending', transaction),
+      () => Response.json({ success: true, transaction: '', network: 'eip155:84532' })]);
+    const body = await response.json();
+    assert.equal(settleCalls, 2);
+    assert.deepEqual([response.status, body.paymentOutcome, body.settlementTransaction], [502, 'unknown', transaction]);
+    assert.equal(response.headers.get('payment-response'), null);
+  });
   await t.test('a broadcast but unconfirmed transfer is reconciled once, then reported as unknown', async () => {
     const pending = () => refused('settlement_pending', transaction);
     const recovered = await pay('/api/gas', [pending, settled]);
@@ -105,6 +141,34 @@ test('a payer is never charged without an answer or told a wrong outcome', async
       assert.equal(settleCalls, calls, name);
       const row = await logged();
       assert.deepEqual([row.paymentStage, row.paymentReason, row.settlementTransaction], ['unknown', 'settlement_pending', transaction], name);
+    }
+  });
+  await t.test('only the confirmed request delivers data when the facilitator refuses duplicate charges', async () => {
+    // Model single-use enforcement by the facilitator, not the blockchain itself.
+    const headers = await sign('/api/gas');
+    const submit = () => nativeFetch(base + '/api/gas', { headers });
+    settlements = [settled, () => refused('invalid_exact_evm_nonce_already_used')];
+    try {
+      const pair = await Promise.all([submit(), submit()]);
+      const later = await submit();
+      assert.deepEqual(pair.map(r => r.status).sort(), [200, 402]);
+      assert.equal(later.status, 402);
+      for (const response of [...pair, later]) {
+        const body = await response.json();
+        if (response.status === 200) {
+          assert.equal(body.latestBlock, 100);
+          assert.ok(response.headers.has('payment-response'));
+        } else {
+          assert.equal(body.latestBlock, undefined);
+          assert.equal(body.paymentOutcome, 'declined');
+          assert.equal(body.retryable, false);
+          const receipt = response.headers.get('payment-response');
+          assert.ok(receipt);
+          assert.equal(JSON.parse(Buffer.from(receipt, 'base64').toString()).success, false);
+        }
+      }
+    } finally {
+      settlements = [settled];
     }
   });
   await t.test('a declined settlement explains itself in the body', async () => {

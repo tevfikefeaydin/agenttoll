@@ -18,7 +18,14 @@ test('real middleware payment lifecycle remains bounded and sanitizes facilitato
   let settleCalls = 0;
   let releaseSupported!: () => void;
   const supported = { kinds: [{ x402Version: 2, scheme: 'exact', network: 'eip155:84532' }], extensions: [], signers: {} };
-  t.mock.method(console, 'log', () => {});
+  const unlisted = '0x' + '22'.repeat(20);
+  let duringLookup: (() => Promise<void>) | undefined;
+  const logs = new Map<string, Record<string, unknown>>();
+  t.mock.method(console, 'log', (line: string) => {
+    if (!line.startsWith('{')) return;
+    const entry = JSON.parse(line);
+    if (entry.requestId) logs.set(entry.requestId, entry);
+  });
   t.mock.method(console, 'error', () => {});
   t.mock.method(console, 'warn', () => {});
   t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
@@ -41,6 +48,11 @@ test('real middleware payment lifecycle remains bounded and sanitizes facilitato
       if (mode === 'deadline') await new Promise(resolve => setTimeout(resolve, 125));
       return Response.json({ success: true, transaction: '0x' + 'ab'.repeat(32), network: 'eip155:84532', payer: account.address });
     }
+    if (url === 'https://api.geckoterminal.com/api/v2/simple/networks/base/token_price/' + unlisted) {
+      await duringLookup?.();
+      return Response.json({ data: { attributes: { token_prices: {} } } });
+    }
+    if (url === 'https://api.dexscreener.com/latest/dex/tokens/' + unlisted) return Response.json({ pairs: [] });
     if (url.includes('base.org')) {
       const body = JSON.parse(String(init?.body));
       return Response.json({ jsonrpc: '2.0', id: body.id, result: body.method === 'eth_gasPrice' ? '0x3b9aca00' : '0x64' });
@@ -99,12 +111,58 @@ test('real middleware payment lifecycle remains bounded and sanitizes facilitato
     assert.ok(response.headers.get('payment-response'));
     assert.equal(settleCalls, before + 1);
   });
-  await t.test('invalid handler input cannot reach settlement', async () => {
+  await t.test('invalid gas input fails preflight without settlement', async () => {
     const before = settleCalls;
     const res = await payment.fetchWithPayment('/api/gas?gasLimit=banana');
     assert.equal(res.status, 400);
-    assert.equal((await res.json()).code, 'BAD_REQUEST');
+    const body = await res.json();
+    assert.equal(body.code, 'BAD_REQUEST');
+    assert.equal(logs.get(body.requestId)?.facilitatorVerifyCalls, 0);
     assert.equal(settleCalls, before);
+  });
+  await t.test('a verified handler 400 stays isolated while another request settles', async () => {
+    const before = settleCalls;
+    const client = new x402Client().register('eip155:84532', new ExactEvmScheme(toClientEvmSigner(account)));
+    const fetchWithPayment = wrapFetchWithPayment(nativeFetch, client);
+    // Keep the verified token handler open until the gas request has completed.
+    let gas: Response | undefined;
+    duringLookup = async () => { gas = await payment.fetchWithPayment('/api/gas'); };
+    const failed = await fetchWithPayment(baseUrl + '/api/base/token/' + unlisted)
+      .finally(() => { duringLookup = undefined; });
+
+    assert.equal(failed.status, 400);
+    assert.equal(failed.headers.get('payment-response'), null);
+    const body = await failed.json();
+    assert.equal(body.code, 'BAD_REQUEST');
+    assert.match(body.error, /No Base pool/);
+    assert.equal(body.requestId, failed.headers.get('x-request-id'));
+    const rejected = logs.get(body.requestId);
+    assert.ok(rejected);
+    assert.equal(rejected.paymentStage, 'submitted');
+    assert.equal(rejected.paymentPhase, 'handler');
+    assert.equal(rejected.paymentReason, 'handler_failed');
+    assert.deepEqual(rejected.paymentDiagnostic, { version: 1, code: 'handler_failed' });
+    assert.equal(rejected.facilitatorVerifyCalls, 1);
+    assert.equal(rejected.verifiedPayer, account.address.toLowerCase());
+    assert.equal(rejected.facilitatorSettleCalls, 0);
+    assert.equal(rejected.settlementTransaction, null);
+
+    assert.ok(gas);
+    assert.equal(gas.status, 200);
+    assert.ok(gas.headers.get('payment-response'));
+    const gasId = (await gas.json()).meta.requestId;
+    assert.equal(gasId, gas.headers.get('x-request-id'));
+    assert.ok(gasId);
+    assert.notEqual(gasId, body.requestId);
+    const settled = logs.get(gasId);
+    assert.ok(settled);
+    assert.equal(settled.paymentStage, 'settled');
+    assert.equal(settled.paymentReason, null);
+    assert.equal(settled.paymentDiagnostic, undefined);
+    assert.equal(settled.facilitatorVerifyCalls, 1);
+    assert.equal(settled.facilitatorSettleCalls, 1);
+    assert.equal(settled.settlementTransaction, '0x' + 'ab'.repeat(32));
+    assert.equal(settleCalls, before + 1);
   });
   for (const stage of ['verify', 'settle']) await t.test(`malformed facilitator ${stage} output is sanitized and structured`, async () => {
     mode = `invalid-${stage}`;

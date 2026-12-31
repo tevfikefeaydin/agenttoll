@@ -95,16 +95,22 @@ async function facilitatorCall<T>(load: () => Promise<T>, phase?: 'verify' | 'se
     if (payment && phase) {
       const response = result as { isValid?: boolean; success?: boolean; invalidReason?: string; errorReason?: string; payer?: string; transaction?: string; network?: string; amount?: string };
       if (settling ? response.success === true : response.isValid === true) {
+        if (settling) {
+          // The SDK checks field types, but a success must also match this exact quote.
+          const transaction = publicTransaction(response.transaction);
+          const facts = settledRequirements(requirements, response.network, response.amount);
+          if (!transaction || !facts || response.errorReason) {
+            payment.settlementTransaction ??= transaction;
+            throw new DOMException('Inconsistent settlement receipt', 'FacilitatorResponseError');
+          }
+          payment.settlementTransaction = transaction;
+          Object.assign(payment, facts);
+          payment.settlementConfirmed = true;
+        } else {
+          payment.verifiedPayer = publicPayer(response.payer);
+        }
         payment.paymentReason = null;
         delete payment.paymentDiagnostic;
-        // Only successful, SDK-validated facilitator results establish public identity.
-        if (!settling) payment.verifiedPayer = publicPayer(response.payer);
-        if (settling) {
-          payment.settlementConfirmed = true;
-          payment.settlementTransaction = publicTransaction(response.transaction);
-          const facts = payment.settlementTransaction ? settledRequirements(requirements, response.network, response.amount) : null;
-          if (facts) Object.assign(payment, facts);
-        }
       } else {
         const reason = settling ? response.errorReason : response.invalidReason;
         payment.paymentReason = refusal(reason, response.transaction);
@@ -379,12 +385,32 @@ for (const endpoint of ENDPOINTS) {
 // suspend that eager work after a free/static request, leaving the next caller
 // with a stale initialization rejection. Only paid routes initialize now.
 const resourceServer = new x402ResourceServer(facilitatorClient).register(CHAIN, new ExactEvmScheme());
-// Observe SDK matching/extension decisions without duplicating its payment policy.
+// The SDK matches the quote. Check the transfer amount separately against the
+// server's matched requirement before calling the facilitator.
+function matchesTransferAmount(payload: Record<string, unknown>, amount: string): boolean {
+  const eip3009 = Object.hasOwn(payload, 'authorization');
+  const permit2 = Object.hasOwn(payload, 'permit2Authorization');
+  if (eip3009 === permit2) return false;
+  const auth = eip3009 ? payload.authorization : payload.permit2Authorization;
+  if (!auth || typeof auth !== 'object') return false;
+  if (eip3009) return 'value' in auth && auth.value === amount;
+  if (!('permitted' in auth)) return false;
+  const permitted = auth.permitted;
+  return !!permitted && typeof permitted === 'object' && 'amount' in permitted && permitted.amount === amount;
+}
+
 const findRequirements = resourceServer.findMatchingRequirements.bind(resourceServer);
 resourceServer.findMatchingRequirements = (...args) => {
   const payment = requestContext.getStore()?.payment;
   if (payment) payment.paymentPhase = 'match';
   const result = findRequirements(...args);
+  if (result && !matchesTransferAmount(args[1].payload, result.amount)) {
+    if (payment) {
+      payment.paymentReason = 'requirements_mismatch';
+      payment.paymentDiagnostic = { version: 1, code: 'requirements_mismatch', mismatchFields: ['amount'] };
+    }
+    return undefined;
+  }
   if (payment && !result) {
     payment.paymentReason = 'requirements_mismatch';
     payment.paymentDiagnostic = requirementsDiagnostic(args[0], args[1]);
