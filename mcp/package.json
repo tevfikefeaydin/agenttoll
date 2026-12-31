@@ -47,5 +47,10 @@
   "engines": {
     "node": ">=22"
   },
-  "homepage": "https://agenttoll.app/#mcp"
+  "homepage": "https://agenttoll.app/#mcp",
+  "overrides": {
+    "viem": {
+      "ws": "8.23.4"
+    }
+  }
 }

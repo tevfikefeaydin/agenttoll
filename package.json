@@ -60,5 +60,10 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "viem": {
+      "ws": "8.23.4"
+    }
   }
 }
