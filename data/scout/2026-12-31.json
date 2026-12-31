@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-31",
+  "at": "2026-12-31T06:23:48.463Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "3 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 3,
+    "unchecked": 1,
+    "highRisk": 0,
+    "caution": 3,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "CLAUDE / ETH 0.01%",
+      "pool": "0xd5f138130588f3d3f96174b91ef5be329d586590b9d818c64a13cb0309e6af92",
+      "token": "0xb20000000000000000000077dc87e9b2baf78463",
+      "createdAt": "2026-12-31T06:19:37Z",
+      "priceUsd": 0.0000376740533409652,
+      "volume24hUsd": 22850.1184472222,
+      "liquidityUsd": 39115.2732,
+      "safety": null
+    },
+    {
+      "name": "CLAUDE / ETH 1%",
+      "pool": "0x4b8e1f83edea99b369554cdf4fe546c73d054b594e06cf605c57007275e48de4",
+      "token": "0x5f65d6a0fcc8cb6e33876d0ccbacf2a826c5ec08",
+      "createdAt": "2026-12-31T06:19:50Z",
+      "priceUsd": 0.0000874652060768966,
+      "volume24hUsd": 18299.1453576167,
+      "liquidityUsd": 31909.4424,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "ANTS / WETH",
+      "pool": "0x2c3053b51983fb1548114b057ee753ad6defad35",
+      "token": "0x1c21b18c369249954f38204522289569f1933dc9",
+      "createdAt": "2026-12-31T06:13:04Z",
+      "priceUsd": 0.0000255920896209742,
+      "volume24hUsd": 14019.5125484,
+      "liquidityUsd": 211465.6951,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "LIANG / WETH",
+      "pool": "0x6be12c5fe0071aa3a64eb2051fecb8a9c212b2c7",
+      "token": "0x87b3e2c96f4116db312abc38a4830c69c1b6135b",
+      "createdAt": "2026-12-31T05:58:12Z",
+      "priceUsd": 0.0000160728869164619,
+      "volume24hUsd": 8026.1093005728,
+      "liquidityUsd": 164541.6342,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "creator-stake",
+          "deployer"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
