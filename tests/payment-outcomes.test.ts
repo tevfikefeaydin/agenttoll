@@ -108,6 +108,8 @@ test('a payer is never charged without an answer or told a wrong outcome', async
       const row = await logged();
       assert.deepEqual([row.paymentStage, row.paymentReason, row.paymentDiagnostic.code],
         ['unknown', 'facilitator_unavailable', 'facilitator_invalid_response']);
+      assert.equal(row.paymentDiagnostic.providerResponseKind, 'inconsistent_receipt');
+      assert.equal(row.paymentDiagnostic.providerHttpStatus, undefined);
       assert.equal(row.settlementTransaction, body.settlementTransaction ?? null);
       assert.deepEqual([row.settlementAmount, row.settlementAsset, row.settlementNetwork], [undefined, undefined, undefined]);
     }
@@ -119,6 +121,25 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     assert.equal(settleCalls, 2);
     assert.deepEqual([response.status, body.paymentOutcome, body.settlementTransaction], [502, 'unknown', transaction]);
     assert.equal(response.headers.get('payment-response'), null);
+  });
+  await t.test('a 400 missing success cannot turn a pending transfer into a refusal', async () => {
+    const marker = 'PRIVATE-CONFIRMATION-MESSAGE';
+    const response = await pay('/api/gas', [
+      () => refused('settlement_pending', transaction),
+      () => Response.json({ errorReason: 'insufficient_funds', message: marker }, { status: 400 }),
+    ]);
+    const body = await response.json();
+    assert.equal(settleCalls, 2);
+    assert.deepEqual([response.status, body.paymentOutcome, body.retryable, body.settlementTransaction],
+      [502, 'unknown', false, transaction]);
+    assert.equal(response.headers.get('payment-response'), null);
+    assert.equal(response.headers.get('retry-after'), null);
+    assert.equal(body.latestBlock, undefined);
+    const row = await logged();
+    assert.deepEqual([row.paymentStage, row.paymentPhase, row.settlementTransaction], ['unknown', 'settle', transaction]);
+    assert.doesNotMatch(JSON.stringify([body, [...response.headers], lines]), new RegExp(marker));
+    assert.deepEqual(row.paymentDiagnostic, { version: 1, code: 'facilitator_http_error',
+      providerHttpStatus: 400, providerResponseKind: 'json_object' });
   });
   await t.test('a broadcast but unconfirmed transfer is reconciled once, then reported as unknown', async () => {
     const pending = () => refused('settlement_pending', transaction);
@@ -177,6 +198,8 @@ test('a payer is never charged without an answer or told a wrong outcome', async
     assert.equal(response.status, 402);
     assert.equal(body.code, 'PAYMENT_DECLINED');
     assert.equal(body.reason, 'insufficient_funds');
+    assert.deepEqual((await logged()).paymentDiagnostic, { version: 1, code: 'facilitator_declined',
+      providerCode: 'insufficient_funds', providerHttpStatus: 400 });
     assert.equal(body.requestId, response.headers.get('x-request-id'));
   });
   await t.test('requests that cannot carry a body are not settled', async () => {

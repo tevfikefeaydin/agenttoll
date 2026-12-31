@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { sanitizedClient } from '../src/payment-telemetry.js';
 import { installPaymentDiagnosticFilter } from '../src/telemetry.js';
-import { explainPaymentDiagnostic } from '../src/payment-diagnostic.js';
+import { explainPaymentDiagnostic, sanitizePaymentDiagnostic } from '../src/payment-diagnostic.js';
 
 test('payment diagnostics use real middleware with offline facilitator fixtures', async (t) => {
   Object.assign(process.env, { DOTENV_CONFIG_PATH: 'agenttoll-audit-absent.env', ADDRESS: '0x' + '11'.repeat(20),
@@ -14,6 +14,7 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
   const claimed = '0x' + '33'.repeat(20);
   const transaction = '0x' + 'ab'.repeat(32);
   const secret = 'PRIVATE-SIGNATURE-QUERY-ERROR';
+  let malformed: (() => Response) | undefined;
   let mode = 'abort-initialize';
   let verifyCalls = 0, settleCalls = 0;
   const logs: Record<string, any>[] = [];
@@ -32,6 +33,7 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
     }
     if (url.endsWith('/verify')) {
       verifyCalls++;
+      if (mode === 'malformed-verify' && malformed) return malformed();
       if (mode === 'abort-verify') { entered(); await new Promise<void>(resolve => { release = resolve; }); }
       if (mode === 'timeout-verify') await new Promise(resolve => setTimeout(resolve, 400));
       if (mode === 'verify-decline') return Response.json({ isValid: false, invalidReason: 'invalid_exact_evm_payload_signature', payer: claimed }, { status: 400 });
@@ -45,6 +47,7 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
     }
     if (url.endsWith('/settle')) {
       settleCalls++;
+      if (mode === 'malformed-settle' && malformed) return malformed();
       if (mode === 'abort-settle') { entered(); await new Promise<void>(resolve => { release = resolve; }); }
       if (mode === 'timeout-settle') await new Promise(resolve => setTimeout(resolve, 400));
       if (mode === 'settle-decline') return Response.json({ success: false, errorReason: 'insufficient_funds', transaction: secret, network: 'eip155:84532' }, { status: 400 });
@@ -219,11 +222,50 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
     mode = 'provider-unauthorized';
     const auth = await request();
     assert.equal(auth.res.status, 502);
-    assert.deepEqual(auth.record.paymentDiagnostic, { version: 1, code: 'facilitator_http_error', providerHttpStatus: 401 });
+    assert.deepEqual(auth.record.paymentDiagnostic, { version: 1, code: 'facilitator_http_error', providerHttpStatus: 401, providerResponseKind: 'json_object' });
     assert.equal(explainPaymentDiagnostic(auth.record.paymentReason, auth.record.paymentDiagnostic).reviewArea, 'server_configuration');
     assert.equal(settleCalls, before);
     assert.doesNotMatch(JSON.stringify([known, missing, auth, consoleOutput]), new RegExp(secret));
   });
+  const failures = [
+    { kind: 'empty', status: 400, text: '   ' },
+    { kind: 'html', status: 502, text: `<!doctype html><html>${secret}</html>` },
+    { kind: 'json_object', status: 400, text: JSON.stringify({ invalidReason: 'invalid_payload', errorReason: 'insufficient_funds', message: secret }) },
+    { kind: 'json_other', status: 400, text: JSON.stringify([secret]) },
+    { kind: 'json_other', status: 400, text: JSON.stringify(secret) },
+    { kind: 'invalid_json', status: 400, text: secret },
+    { kind: 'truncated', status: 400, text: JSON.stringify({ message: secret.repeat(12) }) },
+    { kind: 'invalid_json', status: 200, text: secret },
+    { kind: 'invalid_schema', status: 200, text: JSON.stringify({ message: secret }) },
+  ];
+  for (const phase of ['verify', 'settle']) {
+    for (const { kind, status, text } of failures) {
+      await t.test(`${phase} HTTP ${status} ${kind}${text.startsWith('[') ? ' array' : ''} is an upstream failure`, async () => {
+        mode = `malformed-${phase}`;
+        malformed = () => new Response(text, { status });
+        const before = settleCalls;
+        const { res, body, record } = await request();
+        assert.equal(res.status, 502);
+        assert.equal(record.paymentPhase, phase);
+        assert.equal(record.paymentReason, 'facilitator_unavailable');
+        assert.equal(settleCalls - before, phase === 'settle' ? 1 : 0);
+        assert.equal(res.headers.get('payment-response'), null);
+        assert.equal(record.settlementTransaction, null);
+        if (phase === 'settle') {
+          assert.deepEqual([record.paymentStage, body.paymentOutcome, body.retryable], ['unknown', 'unknown', false]);
+          assert.equal(res.headers.get('retry-after'), null);
+          assert.equal(body.latestBlock, undefined);
+        }
+        assert.doesNotMatch(JSON.stringify([body, [...res.headers], consoleOutput]), new RegExp(secret));
+        assert.deepEqual(record.paymentDiagnostic, {
+          version: 1, providerResponseKind: kind,
+          ...(status === 200 ? { code: 'facilitator_invalid_response' } :
+            { code: 'facilitator_http_error', providerHttpStatus: status }),
+        });
+        assert.equal(explainPaymentDiagnostic(record.paymentReason, record.paymentDiagnostic).reviewArea, 'provider_or_network');
+      });
+    }
+  }
   await t.test('signed invalid input is rejected before verification or settlement', async () => {
     mode = 'healthy'; const before = settleCalls, beforeVerify = verifyCalls;
     const { res, record } = await request(encode(payload), '/api/gas?gasLimit=' + secret);
@@ -264,6 +306,13 @@ test('payment diagnostics use real middleware with offline facilitator fixtures'
     assert.equal(settleCalls, before + (phase === 'settle' ? 1 : 0));
   });
   assert.doesNotMatch(JSON.stringify(consoleOutput), new RegExp(secret + '|' + claimed));
+});
+
+test('legacy diagnostics keep their shape and arbitrary response kinds are dropped', () => {
+  const legacy = { version: 1, code: 'facilitator_http_error', providerHttpStatus: 401 };
+  assert.deepEqual(sanitizePaymentDiagnostic(legacy), legacy);
+  assert.deepEqual(sanitizePaymentDiagnostic({ ...legacy, providerResponseKind: 'private provider text' }), legacy);
+  assert.equal(explainPaymentDiagnostic('facilitator_unavailable', legacy).reviewArea, 'server_configuration');
 });
 
 test('client labels are strictly bounded and self-reported metadata cannot carry free text', () => {

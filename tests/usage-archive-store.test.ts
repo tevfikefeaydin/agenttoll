@@ -55,16 +55,24 @@ test('segmented archive preserves optional diagnostic details across process res
   const rejected = quote('diagnostic-rejection', { paymentHeader: 'payment-signature', paymentSubmitted: true,
     protocolVersion: 'v2', paymentPhase: 'verify', paymentReason: 'verification_declined', paymentStage: 'rejected',
     facilitatorVerifyCalls: 1, paymentDiagnostic: { ...diagnostic, privateResponse: 'DO-NOT-PERSIST' } });
-  const input = lines([rejected]);
+  const http = { version: 1, code: 'facilitator_http_error', providerHttpStatus: 400 };
+  const failure = (requestId: string, providerResponseKind?: string) => ({ ...rejected, requestId, status: 503,
+    paymentStage: 'submitted', paymentReason: 'facilitator_unavailable',
+    paymentDiagnostic: { ...http, providerResponseKind, body: 'DO-NOT-PERSIST' } });
+  const input = lines([rejected, failure('legacy'), failure('masked', 'DO-NOT-PERSIST'), failure('object', 'json_object')]);
   const updated = collect(root, input, LATER);
   const restarted = collect(root, input, LATER);
   assert.equal(restarted.bundle.report.settlements.confirmedUnique, 1);
   assert.equal(restarted.bundle.report.settlements.usdc.total, '0.001000');
-  assert.equal(restarted.bundle.report.paymentDiagnostics.total, 1);
-  assert.equal(restarted.bundle.report.paymentDiagnostics.withDetails, 1);
+  assert.equal(restarted.bundle.report.paymentDiagnostics.total, 4);
+  assert.equal(restarted.bundle.report.paymentDiagnostics.withDetails, 4);
   assert.deepEqual(restarted.bundle.report.paymentDiagnostics, updated.bundle.report.paymentDiagnostics);
   const persisted = entries(root);
-  assert.deepEqual(persisted.find((e: any) => e.row.paymentDiagnostic)?.row.paymentDiagnostic, diagnostic);
+  const detail = (id: string) => persisted.find((e: { id: string }) => e.id === digest(id)).row.paymentDiagnostic;
+  assert.deepEqual(detail('diagnostic-rejection'), diagnostic);
+  assert.deepEqual(detail('legacy'), http);
+  assert.deepEqual(detail('masked'), http);
+  assert.deepEqual(detail('object'), { ...http, providerResponseKind: 'json_object' });
   assert.doesNotMatch(JSON.stringify([restarted, persisted]), /DO-NOT-PERSIST|privateResponse/);
 });
 function entries(root: string, saved = manifest(root)) {

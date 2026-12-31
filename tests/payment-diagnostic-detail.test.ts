@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { x402ResourceServer } from '@x402/core/server';
+import { FacilitatorResponseError, x402ResourceServer } from '@x402/core/server';
 import { inspectPayment, paymentSnapshot, paymentTelemetry } from '../src/payment-telemetry.js';
 import { explainPaymentDiagnostic, facilitatorExceptionDiagnostic, providerDiagnostic, requirementsDiagnostic,
   sanitizePaymentDiagnostic } from '../src/payment-diagnostic.js';
@@ -76,7 +76,41 @@ test('provider codes are a strict finite allowlist; malformed details never reac
   assert.equal(explainPaymentDiagnostic('verification_declined', providerDiagnostic('invalid_exact_evm_insufficient_balance')).reviewArea, 'payer_funds_or_allowance');
 });
 
-test('unstructured provider HTTP failures retain only the SDK status prefix, never response excerpts', () => {
+test('unknown response kinds are discarded without changing legacy diagnostics', () => {
+  const legacy = { version: 1, code: 'facilitator_http_error', providerHttpStatus: 400 };
+  assert.deepEqual(sanitizePaymentDiagnostic(legacy), legacy);
+  for (const providerResponseKind of ['xml', '__proto__', 'constructor', 'html' + secret, ['html'], { body: secret }])
+    assert.deepEqual(sanitizePaymentDiagnostic({ ...legacy, providerResponseKind }), legacy);
+});
+
+test('HTTP failures retain only the status and response kind, with access errors taking priority', () => {
+  const body = JSON.stringify({ error: secret });
+  for (const [status, excerpt, providerResponseKind] of [
+    [400, body, 'json_object'], [401, body, 'json_object'], [400, '<empty response>', 'empty'],
+    [400, '<html>' + secret, 'html'], [400, JSON.stringify([secret]), 'json_other'], [400, 'false', 'json_other'],
+    [400, secret + '...', 'invalid_json'], [400, secret.padEnd(197, 'x') + '...', 'truncated'],
+  ] as const) {
+    const detail = facilitatorExceptionDiagnostic(new Error(`Facilitator verify failed (${status}): ${excerpt}`));
+    assert.deepEqual(detail, { version: 1, code: 'facilitator_http_error', providerHttpStatus: status, providerResponseKind });
+    assert.deepEqual(sanitizePaymentDiagnostic(detail), detail);
+    assert.equal(explainPaymentDiagnostic('facilitator_unavailable', detail).reviewArea,
+      status === 401 ? 'server_configuration' : 'provider_or_network');
+  }
+});
+
+test('malformed successful responses and inconsistent receipts carry no HTTP status or excerpt', () => {
+  for (const [error, providerResponseKind] of [
+    [new FacilitatorResponseError('Facilitator verify returned invalid JSON: ' + secret), 'invalid_json'],
+    [new FacilitatorResponseError('Facilitator settle returned invalid data: ' + JSON.stringify({ error: secret })), 'invalid_schema'],
+    [new DOMException('Inconsistent settlement receipt', 'FacilitatorResponseError'), 'inconsistent_receipt'],
+  ] as const) {
+    const detail = facilitatorExceptionDiagnostic(error);
+    assert.deepEqual(detail, { version: 1, code: 'facilitator_invalid_response', providerResponseKind });
+    assert.deepEqual(sanitizePaymentDiagnostic(detail), detail);
+  }
+});
+
+test('provider status guidance and transport failures never expose excerpts', () => {
   for (const [status, area] of [[401, 'server_configuration'], [403, 'server_configuration'], [429, 'provider_or_network'], [503, 'provider_or_network']] as const) {
     const detail = facilitatorExceptionDiagnostic(new Error(`Facilitator verify failed (${status}): ${secret}`));
     assert.equal(detail.providerHttpStatus, status);
@@ -89,11 +123,28 @@ test('unstructured provider HTTP failures retain only the SDK status prefix, nev
   assert.equal(facilitatorExceptionDiagnostic(configurationError).code, 'payment_configuration');
 });
 
+const row = (id: string, extra = {}) => ({ schemaVersion: 2, requestId: id, t: now, method: 'GET', route: '/api/gas',
+  status: 402, terminal: 'finish', abortReason: null, paymentHeader: 'payment-signature', protocolVersion: 'v2',
+  paymentPhase: 'verify', paymentReason: 'verification_declined', paymentStage: 'rejected', paymentSubmitted: true,
+  facilitatorVerifyCalls: 1, facilitatorSettleCalls: 0, facilitatorVerifyMs: 5, facilitatorSettleMs: 0, ...extra });
+
+test('same-status failures group by safe response kind across operations, usage and archive replay', () => {
+  const base = { version: 1, code: 'facilitator_http_error', providerHttpStatus: 400 };
+  const input = ['html', 'json_object', 'html', undefined, secret].map((providerResponseKind, i) =>
+    JSON.stringify({ ...row(String(i)), path: '/api/gas', ms: 10, status: 503, paymentStage: 'submitted',
+      paymentReason: 'facilitator_unavailable', paymentDiagnostic: { ...base, providerResponseKind, body: secret } })).join('\n');
+  const archive = updateUsageArchive(null, input, now);
+  const replay = updateUsageArchive(JSON.parse(JSON.stringify(archive.state)), input, now);
+  const usage = summarizeUsageLogs(input).paymentDiagnostics;
+  assert.deepEqual(summarizeRequests(input).paymentDiagnostics, usage);
+  assert.deepEqual(replay.report.paymentDiagnostics, usage);
+  assert.doesNotMatch(JSON.stringify([archive, replay, usage]), /DO-NOT-LOG/);
+  assert.equal(usage.groups.length, 3);
+  assert.deepEqual(new Map(usage.groups.map(group => [Reflect.get(group, 'diagnostic').providerResponseKind, group.count])),
+    new Map([[undefined, 2], ['html', 2], ['json_object', 1]]));
+});
+
 test('diagnostics survive private archiving, replay and reporting; old and legacy-header counts stay distinct', () => {
-  const row = (id: string, extra = {}) => ({ schemaVersion: 2, requestId: id, t: now, method: 'GET', route: '/api/gas',
-    status: 402, terminal: 'finish', abortReason: null, paymentHeader: 'payment-signature', protocolVersion: 'v2',
-    paymentPhase: 'verify', paymentReason: 'verification_declined', paymentStage: 'rejected', paymentSubmitted: true,
-    facilitatorVerifyCalls: 1, facilitatorSettleCalls: 0, facilitatorVerifyMs: 5, facilitatorSettleMs: 0, ...extra });
   const current = row('current', { paymentDiagnostic: { ...providerDiagnostic('invalid_exact_evm_signature', 400), private: secret } });
   const legacy = row('legacy', { paymentHeader: 'x-payment', protocolVersion: 'unknown', paymentPhase: 'parse',
     paymentReason: 'unsupported_version', facilitatorVerifyCalls: 0, paymentDiagnostic: { version: 1, code: 'legacy_header' } });

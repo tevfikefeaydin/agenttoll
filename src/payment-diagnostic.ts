@@ -31,12 +31,16 @@ const detailCodes = ['legacy_header', 'header_too_large', 'header_decode_failed'
   'facilitator_declined', 'facilitator_timeout', 'facilitator_http_error', 'facilitator_invalid_response', 'facilitator_transport_error',
   'request_deadline', 'client_disconnected', 'handler_failed', 'payment_configuration', 'diagnostic_unavailable'] as const;
 const fields = ['scheme', 'network', 'asset', 'amount', 'payTo', 'maxTimeoutSeconds', 'extra', 'other'] as const;
+const responseKinds = ['empty', 'html', 'json_object', 'json_other', 'invalid_json', 'truncated',
+  'invalid_schema', 'inconsistent_receipt'] as const;
+type ResponseKind = typeof responseKinds[number];
 type Field = typeof fields[number];
 export type PaymentDiagnostic = {
   version: 1;
   code: typeof detailCodes[number];
   providerCode?: typeof providerReasonCodes[number] | 'missing' | 'unrecognized';
   providerHttpStatus?: number;
+  providerResponseKind?: ResponseKind;
   mismatchFields?: Field[];
 };
 type Row = Record<string, unknown>;
@@ -51,6 +55,10 @@ export function sanitizePaymentDiagnostic(value: unknown): PaymentDiagnostic | n
     (providerCodes.has(value.providerCode) || ['missing', 'unrecognized'].includes(value.providerCode))
     ? value.providerCode as PaymentDiagnostic['providerCode'] : 'unrecognized';
   if (httpStatus(value.providerHttpStatus)) result.providerHttpStatus = value.providerHttpStatus;
+  if ((result.code === 'facilitator_http_error' || result.code === 'facilitator_invalid_response') &&
+    responseKinds.includes(value.providerResponseKind as ResponseKind)) {
+    result.providerResponseKind = value.providerResponseKind as ResponseKind;
+  }
   const mismatches = value.mismatchFields;
   if (Array.isArray(mismatches)) result.mismatchFields = fields.filter(f => mismatches.includes(f));
   return result;
@@ -63,16 +71,36 @@ export function providerDiagnostic(reason: unknown, status?: unknown): PaymentDi
     ...(httpStatus(status) ? { providerHttpStatus: status } : {}) };
 }
 
+// @x402/core only exposes a whitespace-normalized preview. Never forward it or parse beyond its limit.
+function previewKind(preview: string, invalidJson = false): ResponseKind | undefined {
+  if (!preview || preview.length > 200) return undefined;
+  if (preview === '<empty response>') return 'empty';
+  if (preview.length === 200 && preview.endsWith('...')) return 'truncated';
+  if (/^(?:<!doctype html\b|<(?:html|head|body|h1)\b)/i.test(preview)) return 'html';
+  if (invalidJson) return 'invalid_json';
+  try {
+    return object(JSON.parse(preview)) ? 'json_object' : 'json_other';
+  } catch {
+    return 'invalid_json';
+  }
+}
+
 export function facilitatorExceptionDiagnostic(error: unknown): PaymentDiagnostic {
   const name = error instanceof Error ? error.name : '';
   if (name === 'RouteConfigurationError') return { version: 1, code: 'payment_configuration' };
   if (name === 'TimeoutError' || name === 'FacilitatorTimeoutError') return { version: 1, code: 'facilitator_timeout' };
-  if (name === 'FacilitatorResponseError') return { version: 1, code: 'facilitator_invalid_response' };
-  // @x402/core 2.21 exposes only a fixed message prefix for unstructured HTTP errors.
-  // Extract the numeric status only; never copy the provider's response excerpt.
-  const match = error instanceof Error ? /^Facilitator (?:verify|settle) failed \(([1-5]\d{2})\):/.exec(error.message) : null;
-  return match ? { version: 1, code: 'facilitator_http_error', providerHttpStatus: Number(match[1]) } :
-    { version: 1, code: 'facilitator_transport_error' };
+  const message = error instanceof Error && typeof error.message === 'string' ? error.message : '';
+  if (name === 'FacilitatorResponseError') {
+    const prefix = /^Facilitator (?:verify|settle|getSupported) returned invalid (JSON|data): /.exec(message);
+    const kind = message === 'Inconsistent settlement receipt' ? 'inconsistent_receipt' :
+      prefix?.[1] === 'data' ? 'invalid_schema' : prefix ? previewKind(message.slice(prefix[0].length), true) : undefined;
+    return { version: 1, code: 'facilitator_invalid_response', ...(kind && { providerResponseKind: kind }) };
+  }
+  const match = /^Facilitator (?:verify|settle) failed \(([1-5]\d{2})\): ?/.exec(message);
+  if (!match) return { version: 1, code: 'facilitator_transport_error' };
+  const kind = previewKind(message.slice(match[0].length));
+  return { version: 1, code: 'facilitator_http_error', providerHttpStatus: Number(match[1]),
+    ...(kind && { providerResponseKind: kind }) };
 }
 
 /** Mirrors SDK core equality/extra-subset semantics only for diagnosis; never authorizes a payment. */
@@ -106,6 +134,17 @@ export function requirementsDiagnostic(available: unknown, payload: unknown): Pa
 }
 
 /** Investigation guidance is evidence, not a claim that the caller or provider is at fault. */
+const responseExplanations: Record<ResponseKind, string> = {
+  empty: 'SDK boş bir yanıt bildirdi.',
+  html: 'Yanıt örneği HTML biçiminde görünüyor.',
+  json_object: 'JSON nesnesinde SDK’nın beklediği doğrulama veya tahsilat alanı bulunamadı.',
+  json_other: 'Yanıt JSON olarak okunabildi ancak beklenen nesne biçiminde değildi.',
+  invalid_json: 'Yanıt geçerli JSON olarak okunamadı.',
+  truncated: 'SDK örneği kesilmiş görünüyor. Yanıt biçimi kesinleştirilemedi.',
+  invalid_schema: 'JSON yanıtı SDK’nın beklediği şemaya uymadı.',
+  inconsistent_receipt: 'Tahsilat makbuzu yerel tutarlılık kontrolünden geçmedi.',
+};
+
 export function explainPaymentDiagnostic(reason: unknown, value: unknown) {
   const d = sanitizePaymentDiagnostic(value);
   const guidance = (reviewArea: string, explanationTr: string, actionTr: string) => ({ reviewArea, explanationTr, actionTr });
@@ -115,6 +154,13 @@ export function explainPaymentDiagnostic(reason: unknown, value: unknown) {
     'Ödeme sağlayıcısı sunucunun erişimini reddetti.', 'Sunucudaki sağlayıcı yetkilerini ve erişim yapılandırmasını kontrol et; kimlik bilgilerini rapora yazma.');
   if (d?.providerHttpStatus === 429 || (d?.providerHttpStatus ?? 0) >= 500) return guidance('provider_or_network',
     'Ödeme sağlayıcısı kapasite veya servis hatası bildirdi.', 'Sağlayıcı durumunu ve istek sınırlarını incele; ödeme yetkisini otomatik yeniden gönderme.');
+  if (d?.providerResponseKind) {
+    const kind = d.providerResponseKind;
+    const action = kind === 'inconsistent_receipt' ? 'Yeniden ödeme yapmadan önce tahsilat sonucunu ve makbuzu doğrula.' :
+      kind === 'html' || kind === 'empty' ? 'Sağlayıcı adresini, ara sunucuyu ve erişim durumunu kontrol et.' :
+        'İlgili aşamada SDK ile sağlayıcının yanıt biçimlerini karşılaştır. Tahsilat başladıysa yeniden denemeden önce sonucu doğrula.';
+    return guidance('provider_or_network', responseExplanations[kind], action);
+  }
   if (code === 'requirements_unavailable' || code === 'sdk_match_rejected' || code === 'payment_configuration') return guidance('server_configuration',
     'Sunucunun ödeme şartları veya SDK eşleştirmesi incelenmeli.', 'Sunucunun yayınladığı teklifi, ağ/varlık ayarlarını ve SDK uyumluluğunu doğrula.');
   if (['invalid_exact_evm_missing_eip712_domain', 'invalid_exact_evm_token_name_mismatch',
