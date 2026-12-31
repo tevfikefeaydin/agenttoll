@@ -4,6 +4,7 @@ import { base, baseSepolia } from "viem/chains";
 import { toClientEvmSigner } from "@x402/evm";
 import { decodePaymentResponseHeader } from "@x402/fetch";
 import { createPaymentClient, createPaymentDeadline, getNetworkConfig, registeredEndpoint } from "../src/payment-policy.js";
+import { escapeHtml as esc } from "./escape-html.js";
 import { requestProblem } from "./request-problem.js";
 
 type Show = (html: string, tone?: "quote" | "ok" | "err" | "wait") => void;
@@ -11,10 +12,6 @@ interface BrowserPaymentOptions { quote?: unknown; recipient?: string; timeoutMs
 export type BrowserPaymentOutcome =
   | { status: "delivered"; data: unknown; transaction: string | null; network: "base" | "base-sepolia"; signed: boolean }
   | { status: "failed"; authorizationPossible: boolean };
-const esc = (value: unknown) => String(value).replace(/[&<>"']/g, character =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] as string,
-);
-
 const ether = { name: "Ether", symbol: "ETH", decimals: 18 };
 /** Fixed public settings. A quote or server response never chooses what a wallet is asked to add. */
 const WALLET_NETWORKS = {

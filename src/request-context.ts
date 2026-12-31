@@ -13,6 +13,7 @@ export interface RequestContext {
   /** Epoch milliseconds when this request must be answered. */
   deadline?: number;
   payment?: PaymentTelemetry;
+  paymentResourceUrl?: string;
 }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();

@@ -35,6 +35,7 @@ import { getTrySpread } from "./services/tryspread.js";
 import { randomUUID } from "node:crypto";
 import { readConfig } from "./config.js";
 import { ENDPOINTS } from "./endpoints.js";
+import { createRateLimiter } from "./rate-limit.js";
 import { validateEndpointInput } from './request-validation.js';
 import { requestContext, withSignal, type RequestContext } from "./request-context.js";
 import { cached } from "./services/cache.js";
@@ -297,39 +298,7 @@ const FREE_ENDPOINTS = [
   { path: "/api/catalog", description: "This catalog" },
 ];
 const FREE_PATHS = new Set([...FREE_ENDPOINTS.map(e => e.path), "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/agent-skills/index.json"]);
-const hits = new Map<string, { n: number; reset: number }>();
-/** One IPv6 customer controls a whole /64, so meter that instead of each address. */
-function rateLimitClient(ip = "?"): string {
-  const mapped = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip);
-  if (mapped) return mapped[1];
-  if (!ip.includes(":")) return ip;
-  const [head, tail] = ip.split("%")[0].split("::").map(part => part ? part.split(":") : []);
-  const groups = tail ? [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
-  return groups.slice(0, 4).map(group => parseInt(group, 16).toString(16)).join(":") + "::/64";
-}
-app.use((req, res, next) => {
-  const pathname = normalizedPath(req.path);
-  if (!pathname.startsWith("/api/") && !pathname.startsWith("/.well-known/")) return next();
-  const free = FREE_PATHS.has(pathname);
-  const max = free ? 60 : 600;
-  const now = Date.now();
-  const key = `${free ? "free" : "paid"}:${rateLimitClient(req.ip)}`;
-  let slot = hits.get(key);
-  if (!slot || slot.reset <= now) {
-    // Expire old buckets without clearing active clients' limits.
-    if (hits.size >= 5000) for (const [id, entry] of hits) if (entry.reset <= now) hits.delete(id);
-    // Under a flood, forget the oldest bucket instead of refusing every new customer.
-    if (hits.size >= 5000) hits.delete(hits.keys().next().value!);
-    slot = { n: 0, reset: now + 60_000 }; hits.set(key, slot);
-  }
-  if (++slot.n > max) {
-    const retryAfter = Math.max(1, Math.ceil((slot.reset - now) / 1000));
-    res.setHeader("Retry-After", String(retryAfter));
-    res.status(429).json({ error: `Rate limited: at most ${max} calls a minute per IP`, code: "RATE_LIMITED", retryable: true, retryAfter, requestId: res.getHeader("X-Request-Id") });
-    return;
-  }
-  next();
-});
+app.use(createRateLimiter(FREE_PATHS, normalizedPath));
 const parseJsonBody = express.json({ limit: "10kb" });
 app.use((req, res, next) => {
   const context = requestContext.getStore()!;
@@ -433,6 +402,13 @@ const paymentServer = new x402HTTPResourceServer(resourceServer,
   description: endpoint.description,
   extensions: declareDiscoveryExtension({ ...endpoint.discovery, output: { example: endpoint.discovery.output } }),
 }])));
+// The SDK normally derives this URL from Host. Only customize its per-request
+// adapter, never the shared route config or the headers seen by other middleware.
+paymentServer.onProtectedRequest(async ({ adapter }) => {
+  const resource = requestContext.getStore()?.paymentResourceUrl;
+  if (!resource) throw new Error("Missing payment resource URL");
+  adapter.getUrl = () => resource;
+});
 const paymentGate = paymentMiddlewareFromHTTPServer(paymentServer, undefined, undefined, false);
 let paymentInitialized = false;
 let paymentInitialization: Promise<void> | undefined;
@@ -471,6 +447,8 @@ app.use(async (req, res, next) => {
       await withSignal(paymentInitialization, signal);
     }
     payment.paymentPhase = req.get('payment-signature') ? 'match' : 'parse';
+    const queryIndex = req.originalUrl.indexOf('?');
+    context.paymentResourceUrl = PUBLIC_BASE + req.path + (queryIndex < 0 ? '' : req.originalUrl.slice(queryIndex));
     await paymentGate(req, res, next);
   } catch (error) {
     // The SDK wraps initialization failures; preserve timeout classification

@@ -5,6 +5,8 @@ import { ENDPOINTS } from '../src/endpoints.js';
 
 test('API integration: payment headers, discovery network, errors and normalized limits', async (t) => {
   process.env.DOTENV_CONFIG_PATH = 'agenttoll-audit-absent.env';
+  const publicBase = 'https://service.example.test';
+  process.env.PUBLIC_URL = publicBase;
   process.env.NETWORK = 'base-sepolia';
   process.env.ADDRESS = '0x1111111111111111111111111111111111111111';
   process.env.FACILITATOR_URL = 'https://audit.invalid';
@@ -139,6 +141,7 @@ test('API integration: payment headers, discovery network, errors and normalized
       const response = await nativeFetch(base + path);
       assert.equal(response.status, 402, path);
       const quote = JSON.parse(Buffer.from(response.headers.get('payment-required')!, 'base64').toString());
+      assert.equal(quote.resource.url, publicBase + path);
       assert.equal(quote.accepts[0].amount, endpoint.amount, path);
       assert.equal(quote.accepts[0].network, 'eip155:84532', path);
       assert.equal(catalog.endpoints.find((entry: { path: string }) => entry.path === endpoint.path).price, endpoint.price);
@@ -146,13 +149,22 @@ test('API integration: payment headers, discovery network, errors and normalized
       assert.deepEqual(await response.json(), quote, `${path}: body readers receive the same complete quote as header readers`);
     }
   });
+  await t.test('concurrent quotes use the configured public base and retain each raw query', async () => {
+    await Promise.all(['/api/gas?gasLimit=%32%31%30%30%30', '/api/price/ETH'].map(async path => {
+      const response = await nativeFetch(base + path, { headers: { 'X-Forwarded-Host': 'other.example.test' } });
+      assert.equal(response.status, 402);
+      const quote = JSON.parse(Buffer.from(response.headers.get('payment-required')!, 'base64').toString());
+      assert.equal(quote.resource.url, publicBase + path);
+      assert.deepEqual(await response.json(), quote);
+    }));
+  });
   await t.test('quote bodies preserve the requested resource and query parameters', async () => {
     for (const path of ['/api/price/BTC', '/api/gas?gasLimit=21000', '/api/gas/', '/API/gas']) {
       const response = await nativeFetch(base + path);
       assert.equal(response.status, 402);
       const body = await response.json();
       assert.equal(body.x402Version, 2);
-      assert.equal(body.resource.url, base + path);
+      assert.equal(body.resource.url, publicBase + path);
       assert.equal(body.accepts[0].amount, '1000');
       assert.equal(body.accepts[0].payTo, process.env.ADDRESS);
       assert.ok(body.extensions.bazaar);

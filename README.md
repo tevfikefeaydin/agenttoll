@@ -253,7 +253,7 @@ The default is http://localhost:4021 with Base Sepolia payments. ADDRESS is mand
 | --- | --- |
 | ADDRESS | Required nonzero public receiving address |
 | NETWORK | base-sepolia (default) or base; controls settlement only |
-| PUBLIC_URL | Public service URL for discovery; defaults locally to http://localhost:PORT and uses the Vercel host on Vercel |
+| PUBLIC_URL | Public service URL for discovery and x402 quotes; defaults locally to http://localhost:PORT and uses the Vercel host on Vercel |
 | PORT | Local port, default 4021 |
 | REQUEST_TIMEOUT_MS | Total request deadline, default 25000; allowed 100–120000 |
 | PAUSED_ENDPOINTS | Optional comma-separated catalogue paths; return 503 before payment, mark available:false in the catalog and omit from active discovery. Scheduled warming skips paused routes; manual repair runs still fail until restored. |
@@ -272,7 +272,7 @@ Drain `hasMore` pages and deduplicate by transaction hash. Each call reads at mo
 internal calls or token-transfer logs. Enable the provider only after verifying its
 Base access and pagination, then remove the address-watch route from `PAUSED_ENDPOINTS`.
 
-URL settings require HTTPS except on localhost. Configure PUBLIC_URL and TRUST_PROXY for the actual deployment. The per-instance rate limits are 60 free API/discovery requests and 600 paid-route requests per minute per IP; unsigned quotes and signed retries both count. They are not a shared multi-instance rate limiter.
+URL settings require HTTPS except on localhost. Configure PUBLIC_URL and TRUST_PROXY for the actual deployment. The per-instance rate limits are 60 free API/discovery requests and 600 paid-route requests per minute per IP; unsigned quotes and signed retries both count. Each tier tracks up to 2,500 active client networks per instance. When a tier fills up, new clients receive HTTP 429 with Retry-After until a slot expires. Existing windows remain in effect.
 
 Calling a paid endpoint without a signature only inspects its quote:
 

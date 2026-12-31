@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { toClientEvmSigner } from '@x402/evm';
@@ -41,11 +42,14 @@ test('Ankr activity completes payment only after valid data and sanitizes failur
     }
     throw new Error('Unexpected external IO');
   });
-  const { default: app } = await import('../src/app.js');
-  const server = app.listen(0, '127.0.0.1');
+  // Bind first so the server and the validating wallet use the same public URL.
+  const server = createServer().listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
   t.after(async () => { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
   const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.PUBLIC_URL = baseUrl;
+  const { default: app } = await import('../src/app.js');
+  server.on('request', app);
   const payment = createPaymentClient('base-sepolia', toClientEvmSigner(account), { baseUrl, recipient: process.env.ADDRESS, timeoutMs: 3000 });
   const path = (n: number) => '/api/watch/address/0x' + n.toString(16).padStart(40, '0');
 

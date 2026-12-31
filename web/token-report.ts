@@ -1,6 +1,6 @@
 /** Present the existing safety response without promoting absent evidence to a pass. */
-export const escapeHtml = (value: unknown) => String(value).replace(/[&<>"']/g, character =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character] as string);
+import { escapeHtml } from './escape-html.js';
+export { escapeHtml };
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown, fallback = '') => typeof value === 'string' && value.trim() ? value.slice(0, 2000) : fallback;

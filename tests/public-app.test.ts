@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 async function loadDemo(quoteRecipient: string, setup: {
   pay?: () => Promise<unknown>;
   lazy?: boolean;
+  network?: string;
   price?: () => Response;
 } = {}) {
   const receiver = '0x1111111111111111111111111111111111111111';
@@ -24,7 +25,8 @@ async function loadDemo(quoteRecipient: string, setup: {
     return setup.pay ? setup.pay() : { status: 'delivered' };
   };
   const browser = { scrollY: 0, location: { origin: 'http://localhost:4021' }, agentTollPay: setup.lazy ? undefined : pay };
-  const quote = { x402Version: 2, accepts: [{ network: 'eip155:84532', payTo: quoteRecipient, amount: '4000' }] };
+  const network = setup.network ?? 'eip155:84532';
+  const quote = { x402Version: 2, accepts: [{ network, payTo: quoteRecipient, amount: '4000' }] };
   runInNewContext(readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), {
     fetch: async (url: string) => {
       if (url === '/api/base/fresh') {
@@ -32,7 +34,7 @@ async function loadDemo(quoteRecipient: string, setup: {
         if (setup.price) return setup.price();
         return new Response(null, { status: 402, headers: { 'payment-required': btoa(JSON.stringify(quote)) } });
       }
-      return Response.json(url.includes('agent-card') ? { identity: { payTo: receiver }, interfaces: { http: { payment: { network: 'eip155:84532' } } } } : {});
+      return Response.json(url.includes('agent-card') ? { identity: { payTo: receiver }, interfaces: { http: { payment: { network } } } } : {});
     },
     document: {
       getElementById: (id: string) => elements.get(id) ?? null,
@@ -48,6 +50,12 @@ async function loadDemo(quoteRecipient: string, setup: {
   return { receiver, listeners, elements, scripts, installPayment: () => { browser.agentTollPay = pay; },
     getOptions: () => options, quoteRequests: () => quoteRequests, paymentCalls: () => paymentCalls };
 }
+
+test('homepage escapes all five HTML characters in the displayed quote', async () => {
+  const demo = await loadDemo('0x1111111111111111111111111111111111111111', { network: `&<>"'` });
+  assert.ok(demo.elements.get('demo-out')!.innerHTML.includes('<b>&amp;&lt;&gt;&quot;&#39;</b>'));
+  assert.equal(demo.paymentCalls(), 0);
+});
 
 test('browser demo forwards the configured receiver and the inspected quote on custom hosts', async () => {
   const demo = await loadDemo('0x1111111111111111111111111111111111111111');

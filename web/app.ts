@@ -1,3 +1,4 @@
+import { escapeHtml as esc } from "./escape-html.js";
 import type { pay } from "./demo.js";
 import { requestProblem } from "./request-problem.js";
 
@@ -52,7 +53,7 @@ const quoteBtn = document.getElementById("demo-quote") as HTMLButtonElement | nu
 const payBtn = document.getElementById("demo-pay") as HTMLButtonElement | null;
 const acknowledgeBtn = document.getElementById("demo-acknowledge") as HTMLButtonElement | null;
 
-const esc = (s: unknown) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c] as string);
+
 
 function show(html: string, tone = "quote") {
   if (!demoOut) return;

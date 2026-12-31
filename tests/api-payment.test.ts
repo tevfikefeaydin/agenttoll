@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ExactEvmScheme, toClientEvmSigner } from '@x402/evm';
@@ -59,11 +60,14 @@ test('real middleware payment lifecycle remains bounded and sanitizes facilitato
     }
     throw new Error('Unexpected external IO');
   });
-  const { default: app } = await import('../src/app.js');
-  const server = app.listen(0, '127.0.0.1');
+  // Bind first so the server and the validating wallet use the same public URL.
+  const server = createServer().listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
   const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   t.after(async () => { releaseSupported?.(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); });
+  process.env.PUBLIC_URL = baseUrl;
+  const { default: app } = await import('../src/app.js');
+  server.on('request', app);
   const payment = createPaymentClient('base-sepolia', toClientEvmSigner(account), { baseUrl, recipient: process.env.ADDRESS, timeoutMs: 3000 });
 
   await t.test('initialization cannot hold the request beyond its total deadline', async () => {
