@@ -1,0 +1,66 @@
+{
+  "date": "2027-01-01",
+  "at": "2027-01-01T06:56:27.694Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 2,
+    "checked": 2,
+    "unchecked": 0,
+    "highRisk": 1,
+    "caution": 1,
+    "insufficientData": 0,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Dex / ETH 1%",
+      "pool": "0x1cc5ccc74ea7c7b82eaf1939d97a4e2c1c5592c93d2bfad3163b574d8c3e338d",
+      "token": "0xd83f06fa27bde30fdb86d3b5cd9c7683cec0ad6d",
+      "createdAt": "2027-01-01T06:53:18Z",
+      "priceUsd": 0.000150077114312911,
+      "volume24hUsd": 42180.3279484758,
+      "liquidityUsd": 21984.3129,
+      "safety": {
+        "verdict": "high-risk",
+        "failed": [
+          "deployer"
+        ],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity",
+          "creator-stake"
+        ]
+      }
+    },
+    {
+      "name": "Dex / ETH 1%",
+      "pool": "0xac7ad0e7f81dd704bdf0cbf24c7b56dca14f68f5e6822044f0ed07517a1d2ed5",
+      "token": "0x132decc300daa3d87b28a0484f4285f137371c50",
+      "createdAt": "2027-01-01T06:51:51Z",
+      "priceUsd": 0.000129064155883796,
+      "volume24hUsd": 27225.2747680535,
+      "liquidityUsd": 35545.1644,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "deployer"
+        ],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
