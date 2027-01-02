@@ -1,0 +1,105 @@
+{
+  "date": "2027-01-02",
+  "at": "2027-01-02T06:17:58.507Z",
+  "source": "scout",
+  "listing": "geckoterminal-new-pools",
+  "partial": true,
+  "note": "3 listed pool(s) without a reported liquidity were left out.",
+  "params": {
+    "minLiquidity": 15000,
+    "pools": 4
+  },
+  "summary": {
+    "found": 4,
+    "checked": 4,
+    "unchecked": 0,
+    "highRisk": 0,
+    "caution": 2,
+    "insufficientData": 2,
+    "clear": 0
+  },
+  "pools": [
+    {
+      "name": "Willow / ETH 2%",
+      "pool": "0xff70ee50dd246c4f45bf231030abc285f31c0da633f7b1ecc8a458abf0982515",
+      "token": "0x3f6b4154de782fa81e5eba99ab1022404e3333e1",
+      "createdAt": "2027-01-02T05:47:46Z",
+      "priceUsd": 0.000128634124736183,
+      "volume24hUsd": 38557.4259593261,
+      "liquidityUsd": 34114.4269,
+      "safety": {
+        "verdict": "insufficient-data",
+        "failed": [],
+        "warnings": [],
+        "unchecked": [
+          "honeypot",
+          "taxes",
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "AINN / WETH",
+      "pool": "0xc7c7000915507182593bd1d524c368aad2ba8b8c",
+      "token": "0xdc61d03b11a25eec1768105becf069f397dda9fd",
+      "createdAt": "2027-01-02T06:08:47Z",
+      "priceUsd": 0.00000338537402393528,
+      "volume24hUsd": 1306.0538690581,
+      "liquidityUsd": 63786.102,
+      "safety": {
+        "verdict": "insufficient-data",
+        "failed": [],
+        "warnings": [],
+        "unchecked": [
+          "concentration",
+          "liquidity",
+          "creator-stake",
+          "deployer"
+        ]
+      }
+    },
+    {
+      "name": "PCI / WETH 0.3%",
+      "pool": "0x3cf078f6708b9491427f886ab1e63bb599e5ebd5",
+      "token": "0x4e8d445c70cd552d9b7a003b36b34b914ac1fbd5",
+      "createdAt": "2027-01-02T06:16:19Z",
+      "priceUsd": 0.0301991758105372,
+      "volume24hUsd": 0.01752068644,
+      "liquidityUsd": 28603149.4495,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "creator-stake"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    },
+    {
+      "name": "RALLY / WETH 0.3%",
+      "pool": "0xf1a55387f3c0de71c4b4266808ef2b4e56e63ed2",
+      "token": "0xa28d8ea7bfd12350410148eef8ea1f465fb5d7ce",
+      "createdAt": "2027-01-02T05:59:32Z",
+      "priceUsd": 0.598003550739943,
+      "volume24hUsd": 0.01716642815,
+      "liquidityUsd": 74670746.1122,
+      "safety": {
+        "verdict": "caution",
+        "failed": [],
+        "warnings": [
+          "owner-powers",
+          "creator-stake"
+        ],
+        "unchecked": [
+          "concentration",
+          "liquidity"
+        ]
+      }
+    }
+  ]
+}
